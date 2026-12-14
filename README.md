@@ -72,7 +72,7 @@ Dashed arrows are capped loops. The full whiteboard, with its colour legend, is 
 |---|---|---|
 | Platform | Kubernetes, OpenTelemetry, Alertmanager | Given |
 | Orchestration | LangGraph | Given |
-| Checkpointer | Redis (`langgraph-checkpoint-redis`) | Chosen in discussion; needs Redis with JSON and Query Engine |
+| Checkpointer | Redis (`langgraph-checkpoint-redis`) | Chosen in discussion; needs Redis with JSON and Query Engine. See [docs/redis/](docs/redis/README.md) |
 | Duplicate detection | Redis semantic cache with OpenAI `text-embedding-3-small` | Chosen |
 | Human interface | Slack | Given |
 | Tool gateway | agentgateway (Solo.io) plus a policy engine | Gateway chosen; policy engine (OPA or Cerbos) not decided |

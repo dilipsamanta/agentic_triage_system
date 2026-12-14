@@ -70,6 +70,7 @@ Keep graph state small. Every step stores the full state in the checkpoint, so s
 - `thread_id` is the incident ID.
 - Set a TTL on checkpoints (with refresh on read) so closed incidents expire. The incident record is the permanent copy.
 - Redis is not durable by default. Turn on AOF persistence and run a replica, or a Redis restart loses in-flight incidents.
+- Everything that talks to Redis, and what happens when it fails: [redis/](redis/README.md).
 
 ### Three flows
 
@@ -83,5 +84,5 @@ Keep graph state small. Every step stores the full state in the checkpoint, so s
 
 - Store IDs and summaries, not payloads.
 - Expire checkpoints after close. Keep the record.
-- Separate Redis databases or key prefixes for checkpoints and the semantic cache, so TTL and eviction policy can differ.
+- Separate key prefixes for checkpoints and the semantic cache, so each can have its own TTL. The eviction policy applies to the whole Redis server, so it cannot differ by prefix or database: use `noeviction` ([redis/interactions.md](redis/interactions.md#how-the-data-is-laid-out)).
 - Monitor checkpoint size per incident. A growing state is a design smell.
