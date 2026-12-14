@@ -19,7 +19,7 @@ Agents think, humans own writes. A supervisor routes each incident to five read-
 | 4 | [docs/04-tool-gateway-and-permissions.md](docs/04-tool-gateway-and-permissions.md) | Tool gateway, permission matrix, software options |
 | 5 | [docs/05-failure-handling-and-loops.md](docs/05-failure-handling-and-loops.md) | Failure modes, budgets, loop caps, kill switch |
 | 6 | [docs/06-slack-and-human-in-the-loop.md](docs/06-slack-and-human-in-the-loop.md) | Notifier, Slack channel layout, approval flow |
-| 7 | [docs/07-intake-and-deduplication.md](docs/07-intake-and-deduplication.md) | Intake service, incident ID, Redis semantic cache |
+| 7 | [docs/07-intake-and-deduplication.md](docs/07-intake-and-deduplication.md) | Intake service, incident ID, Redis semantic cache. Interactions in [docs/intake-service/](docs/intake-service/README.md) |
 | 8 | [docs/08-example-crash-looping-pod.md](docs/08-example-crash-looping-pod.md) | Worked example, step by step |
 | 9 | [docs/09-decisions-and-tradeoffs.md](docs/09-decisions-and-tradeoffs.md) | Decision records and the hardest implementation challenges |
 | 10 | [docs/10-assumptions-and-open-questions.md](docs/10-assumptions-and-open-questions.md) | Numbers and tools assumed, open questions, rollout plan |

@@ -55,6 +55,10 @@ A database **unique key** on the open-incident grouping key backs up the cache. 
 - Use a separate database or key prefix from checkpoints.
 - The embedding model is not chosen yet (see open questions).
 
+## Interactions with other components
+
+Every component Intake talks to, what is exchanged and what happens when each one fails: [intake-service/](intake-service/README.md).
+
 ## Kubernetes shape
 
 A small Deployment behind a Service. It needs testing as carefully as any front door: retries, concurrent webhooks, malformed payloads, Redis down.
