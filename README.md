@@ -65,7 +65,7 @@ flowchart LR
   Slack <--> Gate
 ```
 
-This is the logical flow. Dashed arrows are capped loops. The full whiteboard, with its colour legend, is in [docs/high-level-diagram.md](docs/high-level-diagram.md).
+This is the logical flow. Dashed arrows are capped loops. The full architecture diagram is in [docs/02-architecture.md](docs/02-architecture.md#overall-diagram).
 
 ### Every connection goes through agentgateway
 

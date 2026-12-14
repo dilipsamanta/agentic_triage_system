@@ -4,7 +4,7 @@
 
 ![Agentic incident triage: overall architecture](../images/architecture.svg)
 
-agentgateway sits in the middle because every call passes through it: internal services on the left, agents, tools, models, data stores and outside services on the right. Peach marks what can change production. Blue is the permanent record. The capped loops are listed in the flow under the diagram. The full design whiteboard is in [high-level-diagram.md](high-level-diagram.md), and it predates the single-gateway decision.
+agentgateway sits in the middle because every call passes through it: internal services on the left, agents, tools, models, data stores and outside services on the right. Peach marks what can change production. Blue is the permanent record. The capped loops are listed in the flow under the diagram.
 
 ## Components
 
