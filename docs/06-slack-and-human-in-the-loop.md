@@ -40,10 +40,10 @@ The on-call engineer stays informed and in control through Slack. The notifier i
 1. The graph reaches the Human gate and calls `interrupt()`. It stops and holds no worker.
 2. The Notifier posts a **Block Kit** message with Approve and Reject buttons. The button carries the incident ID and an action ID that expires (assumed 15 minutes).
 3. The on-call clicks Approve in the thread.
-4. Slack sends the click to agentgateway, which routes it to the approval endpoint (or over Socket Mode if you cannot expose one). All Slack traffic, in and out, passes through agentgateway.
+4. Slack sends the click to the agentgateway edge deployment, which routes it to the approval endpoint (or over Socket Mode if you cannot expose one). Slack traffic comes in through the edge gateway and goes out through the egress gateway.
 5. The **approval endpoint verifies** the Slack request signature, that the user is in the on-call group, and that the action ID has not expired.
 6. The graph resumes with `Command(resume=...)` carrying the approval.
-7. The Executor runs the step. agentgateway checks that the call carries the approval token for that exact action.
+7. The Executor runs the step. The internal agentgateway checks that the call carries the approval token for that exact action.
 
 Who approved what, and when, is written to the incident record.
 

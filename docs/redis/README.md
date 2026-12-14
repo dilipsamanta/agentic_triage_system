@@ -15,15 +15,14 @@ Nothing in Redis is the permanent record. The incident record and the run job ta
 
 ```mermaid
 flowchart LR
-  IN["Intake service"] <-->|"semantic cache: vector search, store alert vectors (TTL)"| AG{{"agentgateway (TCP route)"}}
-  GW["Graph workers (LangGraph RedisSaver)"] <-->|"checkpoints: save after every step, load on resume"| AG
-  MON["Redis exporter"] <-->|"metrics scrape"| AG
-  AG <--> R[("Redis 8+: JSON, Query Engine, vector search")]
+  IN["Intake service"] <-->|"semantic cache: vector search, store alert vectors (TTL)"| R[("Redis 8+: JSON, Query Engine, vector search")]
+  GW["Graph workers (LangGraph RedisSaver)"] <-->|"checkpoints: save after every step, load on resume"| R
+  MON["Redis exporter"] <-->|"metrics scrape"| R
   R -->|"replication"| REP[("Replica")]
   K8S["Kubernetes: Secret, volume, network policy"] -.-> R
 ```
 
-Every client reaches Redis through a TCP route on agentgateway, the only gateway in the system ([doc 04](../04-tool-gateway-and-permissions.md#one-gateway-for-all-communication)). Redis accepts connections only from agentgateway. A TCP route works at layer 4: the gateway allows or denies each client by identity and logs the connection, but it does not see individual commands, so the Redis users and their key permissions still matter.
+Clients connect to Redis directly, not through agentgateway ([doc 04](../04-tool-gateway-and-permissions.md#one-gateway-product-three-deployments)). A gateway TCP route would only see connections, not commands, and would put the gateway on the path that saves every checkpoint. Instead, each connection uses mutual TLS from the service mesh, network policy admits only Intake, the graph workers and the exporter, and each client has its own Redis user limited to its key prefix.
 
 ## Summary of interactions
 

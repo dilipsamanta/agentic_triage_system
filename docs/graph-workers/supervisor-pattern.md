@@ -4,7 +4,7 @@ The triage graph that runs inside every graph worker follows the **supervisor pa
 
 A note on names: in this pattern the agents that the supervisor directs are called "workers". In this design, "graph workers" are also the Kubernetes pods that run the supervisor graph. The worker agents run as separate agent services. The diagram shows the pods at the top, one pod expanded with its supervisor, and the agent services it calls.
 
-**Every call between the supervisor and its worker agents, and from the agents to their tools and models, goes through agentgateway.** The supervisor talks to agents over A2A, and agents talk to tools over MCP ([doc 04](../04-tool-gateway-and-permissions.md#one-gateway-for-all-communication)). So the pattern's main rule, that workers report only to the supervisor and never to each other, is enforced by the gateway, not just by the code.
+**Every call between the supervisor and its worker agents, and from the agents to their tools and models, goes through agentgateway.** The supervisor talks to agents over A2A, and agents talk to tools over MCP ([doc 04](../04-tool-gateway-and-permissions.md#one-gateway-product-three-deployments)). So the pattern's main rule, that workers report only to the supervisor and never to each other, is enforced by the gateway, not just by the code.
 
 ![Supervisor pattern inside the graph workers](../../images/supervisor-pattern.svg)
 
@@ -17,7 +17,7 @@ A note on names: in this pattern the agents that the supervisor directs are call
 | Reviewer worker | Critic agent service (A2A) | Compares all findings, ranks causes, or asks the supervisor for another round |
 | Action worker | Executor node in the graph worker pod (plain code) | Runs one approved runbook step over MCP |
 | Checking worker | Verify agent service (A2A) | Checks whether the symptom recovered |
-| Communication layer | agentgateway | Carries every supervisor-to-agent (A2A) and agent-to-tool (MCP) call. Allows A2A only from the supervisor. |
+| Communication layer | agentgateway | The internal deployment carries every supervisor-to-agent (A2A) and agent-to-tool (MCP) call and allows A2A only from the supervisor. The egress deployment carries model calls. |
 | Shared state | Graph state, checkpointed in Redis | Findings (one key per specialist), hypotheses, counters, budget |
 | Permanent record | Incident record in Postgres | Every validated event, written only by the supervisor |
 
@@ -61,7 +61,7 @@ A finding that does not match the schema gets one repair attempt, then is record
 **What a worker cannot do**
 
 - Call another worker or hand off to it. agentgateway denies any A2A call that does not come from the supervisor.
-- Write to the incident record or the graph state. Agent services have no route to Postgres or Redis.
+- Write to the incident record or the graph state. Agent services have no route to Postgres or Redis: only the graph workers are admitted there.
 - Choose its own tools or scope. agentgateway enforces both from the agent's own identity ([doc 04](../04-tool-gateway-and-permissions.md)).
 
 ## How the pattern maps onto the graph worker pods
@@ -89,6 +89,6 @@ The deciding reasons are recorded as decisions 1 and 2 in [09. Decisions and tra
 |---|---|
 | The supervisor is a bottleneck and a single point of failure in the graph | Keep it simple: routing, validation and caps. Checkpoints let any pod continue after a crash. |
 | Extra model calls and latency for routing | Specialists run in parallel. The early-stop rule ends rounds when one cause has strong evidence. |
-| Every supervisor-to-agent call is a network hop through agentgateway | Calls run in parallel, and each agent call is one A2A request per round, not one per tool call. In return, every call is identified, allowed and audited in one place. |
+| Every supervisor-to-agent call is a network hop through agentgateway internal | Calls run in parallel, and each agent call is one A2A request per round, not one per tool call. In return, every call is identified, allowed and audited in one place. |
 | Information lost when the supervisor paraphrases workers' results | Findings are stored as returned, with their evidence links. The critic and the on-call read the findings, not the supervisor's summary. |
 | A wrong routing decision skips a useful specialist | The critic can ask for another round, and the report always says what was not checked. |

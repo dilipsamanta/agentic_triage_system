@@ -8,32 +8,52 @@
 - One place to change a permission, instead of editing several prompts.
 - The agent never holds credentials. The gateway uses short-lived credentials on its behalf.
 
-## One gateway for all communication
+## One gateway product, three deployments
 
-**agentgateway is the only gateway in the system, for internal and external traffic alike.** Every connection between two components, and every connection to or from the outside world, passes through it. No component talks to another directly.
+**agentgateway is the only gateway product in the system, and every interaction goes through it:** agent to agent, agent to tool, every model call, and all traffic to and from the outside world. No agent or service calls another agent, a tool or an outside service directly.
 
-| Traffic | Examples | Protocol and route type |
+It runs as **three separate deployments that share one set of policies**, so a fault in one does not stop the others:
+
+| Deployment | Traffic | Protocol and route type |
 |---|---|---|
-| External, inbound | Alertmanager to Intake, Slack button clicks to the approval endpoint | HTTPS, HTTP routes |
-| External, outbound | Intake to OpenAI embeddings, agents to the LLM provider, Notifier to the Slack API and the paging tool | HTTPS. Model calls use agentgateway's OpenAI-compatible LLM routes. |
-| Agent to agent | Supervisor to the specialists, critic and Verify | A2A (Agent-to-Agent protocol) |
-| Agent to tool | Specialists, Verify and the Executor to the telemetry stores, Kubernetes API, deploy history and runbook steps | MCP |
-| Service to data store | Intake, graph workers, the approval endpoint and the Notifier to Postgres and Redis | TCP routes |
-| Telemetry | Every component to the OTel Collector | OTLP over HTTP or gRPC |
+| **Edge** (inbound) | Alertmanager to Intake, Slack button clicks to the approval endpoint | HTTPS, HTTP routes |
+| **Internal** | Supervisor to the specialists, critic and Verify. Specialists, Verify and the Executor to the telemetry stores, Kubernetes API, deploy history and runbook steps. | A2A (Agent-to-Agent protocol) and MCP |
+| **Egress** (outbound) | Intake to OpenAI embeddings, the supervisor and agents to the LLM provider, the Notifier to the Slack API and the paging tool | HTTPS. Model calls use agentgateway's OpenAI-compatible LLM routes. |
+
+The three deployments run the same agentgateway version, take their routes and rules from one config repository, and ask the same policy engine. They differ only in which routes each one serves.
+
+### What does not go through agentgateway
+
+| Connection | How it is protected instead | Why it is kept off the gateway |
+|---|---|---|
+| Services to **Postgres** and **Redis** | Mutual TLS from the service mesh, network policy that admits only the named callers, and a separate database or Redis user per service with the least rights | A gateway TCP route only sees connections, not queries, so it adds little control. It would put the gateway on the most critical path: claiming jobs, saving checkpoints and writing the record. |
+| Every component to the **OTel Collector** | Mutual TLS and network policy | Telemetry must keep flowing when a gateway is broken, so the gateway's failure can be seen. |
+| **Alertmanager to the paging tool** for critical alerts, and the alert on agentgateway itself | Alertmanager's own configuration | Paging a human must never depend on agentgateway or on this system. |
+| Kubernetes control-plane traffic (API server for scheduling, DNS, image pulls) | Platform controls | Platform plumbing, not application communication. |
+
+The rule behind this table: **nothing a human needs to get paged depends on agentgateway.** The triage system is an assistant, not the pager.
 
 What this gives:
 
-- **One place to see and control every call.** Identity, allow rules, rate limits and audit apply the same way to an LLM call, a tool call, an agent call or a database connection.
-- **Agents cannot reach each other except through the gateway.** The gateway allows A2A calls only from the supervisor to an agent, never from one agent to another, which enforces the supervisor pattern ([graph-workers/supervisor-pattern.md](graph-workers/supervisor-pattern.md)).
-- **Outside credentials stay in one place.** Where agentgateway supports it, it holds the LLM and other outbound API keys, so services never see them.
+- **One place to see and control every interaction.** Identity, allow rules, rate limits and audit apply the same way to an LLM call, a tool call and an agent call.
+- **Agents cannot reach each other except through the internal gateway.** It allows A2A calls only from the supervisor to an agent, never from one agent to another, which enforces the supervisor pattern ([graph-workers/supervisor-pattern.md](graph-workers/supervisor-pattern.md)).
+- **Outside credentials stay in one place.** The egress gateway holds the LLM and other outbound API keys, so services never see them.
+- **Smaller failures.** A flood of webhooks on the edge cannot slow down agent and tool calls on the internal gateway, and a bad egress route does not stop jobs, checkpoints or the incident record.
 
 What it costs:
 
-- **One extra hop** on every call.
-- **The gateway is critical.** If it is down, the whole system stops. Run it with several replicas across nodes ([doc 05](05-failure-handling-and-loops.md)).
-- **TCP routes are layer 4.** For Postgres and Redis the gateway can allow or deny a caller by identity and log the connection, but it cannot see individual queries. Database permissions still matter.
+- **One extra hop** on every agent, tool and model call.
+- **Three deployments to run** instead of one. One config repository and one policy engine keep them consistent.
+- **Two ways of protecting traffic:** gateway policy for interactions, and the mesh and network policy for data stores and telemetry.
 
-Two things cannot go through the gateway: agentgateway's own telemetry, and the platform alert that pages a human when agentgateway itself is down. Kubernetes control-plane traffic (API server for pod scheduling, DNS, image pulls) is platform plumbing, not application communication, and is also outside it.
+### Keeping the gateway from stopping the system
+
+More replicas protect against a pod, node or zone failing. They do not protect against a fault that hits every replica at once: a bad config push, a bug in a new version, an expired certificate, or a policy engine that is down while the gateway fails closed. So each deployment gets both kinds of protection:
+
+- **Replicas and placement.** At least 3 replicas per deployment, spread across zones, with a PodDisruptionBudget, autoscaling and health checks.
+- **Safe changes.** Routes and policies are validated in CI. A change goes to one deployment first (usually egress, the least critical), then the others. The last known-good config is kept ready to restore with one command.
+- **Certificates.** Expiry is monitored and alerts well before the date.
+- **An independent alarm.** Alertmanager has a rule on each gateway deployment's health that pages a human directly ([doc 05](05-failure-handling-and-loops.md)).
 
 ## What the gateway checks on a tool call
 
@@ -70,7 +90,7 @@ The approval token names the exact action, the incident and an expiry (assumed 1
 The gateway is not the only layer.
 
 - **Kubernetes RBAC.** Per-agent ServiceAccounts with the least verbs. The Kubernetes agent is read-only with no Secrets access.
-- **Network policy** (for example Istio authorization or Kubernetes NetworkPolicy). Every pod in the system can reach only agentgateway, and every backend (agents, tools, Postgres, Redis, Intake) accepts traffic only from agentgateway, so a bypass is not possible by accident.
+- **Network policy** (for example Istio authorization or Kubernetes NetworkPolicy). Agents, tools, Intake and the approval endpoint accept traffic only from the matching agentgateway deployment, and pods can reach outside services only through the egress gateway, so a bypass is not possible by accident. Postgres, Redis and the OTel Collector accept traffic only from the named services.
 - **Per-agent identity.** Each agent runs as its own service with its own ServiceAccount, so the gateway knows exactly which agent is calling.
 - **Backend credentials.** Read-only credentials for telemetry stores, held by the gateway.
 - **Short-lived, per-incident credentials** wherever the backend supports it.
@@ -78,7 +98,7 @@ The gateway is not the only layer.
 
 ## Chosen gateway: agentgateway
 
-The gateway is **agentgateway from Solo.io**, used for all traffic (see above): an open source MCP and agent gateway built on Envoy, Istio, Cilium and Gateway API foundations. It authenticates and authorizes MCP tool calls and keeps audit logs. It also routes A2A agent traffic, LLM calls through an OpenAI-compatible API, plain HTTP, and TCP (it supports Gateway API HTTP, gRPC, TCP and TLS routes), which is what lets it carry every connection in this system. It is hosted under a Linux Foundation project. Check each feature against the version you deploy, because the project moves quickly.
+The gateway is **agentgateway from Solo.io**, run as the three deployments above: an open source MCP and agent gateway built on Envoy, Istio, Cilium and Gateway API foundations. It authenticates and authorizes MCP tool calls and keeps audit logs. It also routes A2A agent traffic, LLM calls through an OpenAI-compatible API, and plain HTTP, which is what lets it carry every interaction in this system. It is hosted under a Linux Foundation project. Check each feature against the version you deploy, because the project moves quickly.
 
 ## Other software
 
@@ -102,6 +122,6 @@ This space is moving quickly. Check the maturity of each piece before relying on
 
 - Envoy AI Gateway MCP: https://aigateway.envoyproxy.io/docs/capabilities/mcp/
 - agentgateway (Solo.io): https://www.solo.io/discover/mcp-gateway
-- agentgateway documentation (A2A, MCP, LLM and TCP routes): https://agentgateway.dev/docs/kubernetes/latest/
+- agentgateway documentation (A2A, MCP and LLM routes): https://agentgateway.dev/docs/kubernetes/latest/
 - Cerbos with agentgateway: https://cerbos.dev/blog/governing-ai-agents-at-the-gateway-with-cerbos-and-agentgateway
 - Red Hat, MCP gateway authentication and authorization: https://developers.redhat.com/articles/2025/12/12/advanced-authentication-authorization-mcp-gateway

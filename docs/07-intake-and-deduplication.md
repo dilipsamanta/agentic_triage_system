@@ -2,7 +2,7 @@
 
 ## What Intake is
 
-Intake is a small, ordinary web service. It is the webhook endpoint that Alertmanager calls. It is not an agent and uses no LLM. It is the front door that decides no alert is lost and no incident is opened twice. Like every component, it sends and receives every call through agentgateway: the Alertmanager webhook, OpenAI embeddings, Redis and Postgres ([doc 04](04-tool-gateway-and-permissions.md#one-gateway-for-all-communication)).
+Intake is a small, ordinary web service. It is the webhook endpoint that Alertmanager calls. It is not an agent and uses no LLM. It is the front door that decides no alert is lost and no incident is opened twice. The Alertmanager webhook reaches it through the agentgateway edge deployment, and its OpenAI embedding calls leave through the egress deployment. It reads and writes Redis and Postgres directly, over mutual TLS ([doc 04](04-tool-gateway-and-permissions.md#one-gateway-product-three-deployments)).
 
 ## Responsibilities
 

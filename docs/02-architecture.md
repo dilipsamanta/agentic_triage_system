@@ -4,7 +4,7 @@
 
 ![Agentic incident triage: overall architecture](../images/architecture.svg)
 
-agentgateway sits in the middle because every call passes through it: internal services on the left, agents, tools, models, data stores and outside services on the right. Peach marks what can change production. Blue is the permanent record. The capped loops are listed in the flow under the diagram.
+agentgateway sits in the middle as three deployments: edge for traffic coming in, internal for agent and tool calls, and egress for outside calls. Postgres, Redis and the OTel Collector at the bottom are reached directly, not through the gateway. Peach marks what can change production. Blue is the permanent record. The capped loops are listed in the flow under the diagram.
 
 ## Components
 
@@ -23,17 +23,17 @@ agentgateway sits in the middle because every call passes through it: internal s
 | Executor | Plain code plus narrow tools | Runs one pre-approved runbook step (rollback, scale, restart) in one namespace |
 | Verify | LLM agent service (A2A) plus metric checks | Checks whether the symptom recovered, reopens the incident if not |
 | Notifier | Plain code | Reads new events from the incident record and posts all Slack messages |
-| agentgateway | agentgateway (Solo.io) plus a policy engine | The only gateway for every call, internal and external: A2A between supervisor and agents, MCP to tools, LLM calls, HTTP in and out, and TCP to Postgres and Redis. Identity, role, scope and audit on each. |
+| agentgateway | agentgateway (Solo.io) plus a policy engine | Every interaction: HTTP in (edge), A2A between supervisor and agents and MCP to tools (internal), LLM calls and HTTP out (egress). Three deployments, one set of policies. Identity, role, scope and audit on each. Postgres, Redis and telemetry are reached directly over mutual TLS. |
 | Incident record | Postgres, append-only | The permanent history of the incident |
 | Run job table | Postgres table (`run_jobs`) | Hands each new incident from Intake to a graph worker. Written in the same transaction as "incident opened". |
 | Checkpointer | Redis | The graph's internal save file, used to resume after a crash or an approval pause |
 
 ## End-to-end flow
 
-Every call in the steps below passes through agentgateway, whether it is internal or external ([doc 04](04-tool-gateway-and-permissions.md#one-gateway-for-all-communication)).
+Every agent, tool, model and outside call in the steps below passes through agentgateway. Reads and writes to Postgres and Redis go directly ([doc 04](04-tool-gateway-and-permissions.md#one-gateway-product-three-deployments)).
 
 1. **Platform emits signals.** App pods emit OTLP. The OTel Collector batches, samples and redacts, then writes to the telemetry stores. Alert rules (SLO burn, error rules) fire through Alertmanager.
-2. **Intake.** Alertmanager calls the Intake webhook through agentgateway. Intake verifies it, normalises the payload, checks the Redis semantic cache for a similar open incident, and either attaches the alert or creates a new incident ID. In one transaction it writes an "incident opened" event and a start-run job. A graph worker claims the job and starts the graph with the incident ID as the `thread_id`.
+2. **Intake.** Alertmanager calls the Intake webhook through the agentgateway edge deployment. Intake verifies it, normalises the payload, checks the Redis semantic cache for a similar open incident, and either attaches the alert or creates a new incident ID. In one transaction it writes an "incident opened" event and a start-run job. A graph worker claims the job and starts the graph with the incident ID as the `thread_id`.
 3. **Supervisor plans.** It reads a snapshot of the record and fans out to the five specialists in parallel, as A2A calls through agentgateway.
 4. **Specialists investigate.** Each is a small bounded loop: choose a query, read the result, decide. All tool calls are MCP calls through agentgateway. Each returns a typed finding, never raw data. Agents never call each other: agentgateway allows A2A calls only from the supervisor.
 5. **Supervisor commits.** It validates the findings and appends them to the incident record. A reducer merges parallel results under separate keys.
@@ -119,6 +119,6 @@ Keeping the edges deterministic means a confused or manipulated agent cannot ski
 | Graph workers | Separate Deployment. Run the supervisor graph, the human gate and the Executor. Claim start-run jobs from Postgres. Stateless, can be killed at any time because state is in Redis. Interactions: [graph-workers/](graph-workers/README.md). |
 | Agent services | One Deployment per agent (five specialists, critic, Verify), each with its own ServiceAccount, serving A2A behind agentgateway. Stateless, scaled independently. |
 | Notifier | Small Deployment (or a worker in the same service) subscribed to the incident record. |
-| agentgateway | Several replicas across nodes, because every call depends on it. Every pod can reach only agentgateway, and every backend accepts traffic only from it (network policy). |
+| agentgateway | Three Deployments (edge, internal, egress), each with at least 3 replicas across zones, a PodDisruptionBudget and autoscaling. Config changes are validated in CI and rolled out one deployment at a time. Agents and tools accept traffic only from the internal gateway; outside calls leave only through egress (network policy). |
 | Redis | Managed or in-cluster with persistence on, plus a replica. Holds checkpoints and the semantic cache. |
 | Incident record | Postgres, outside Redis. Also holds the `run_jobs` table. |

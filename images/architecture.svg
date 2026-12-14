@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1400 1100" width="1400" height="1100" role="img" aria-label="Agentic incident triage: overall architecture, every call through agentgateway" font-family="Segoe UI, Helvetica, Arial, sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1400 1060" width="1400" height="1060" role="img" aria-label="Agentic incident triage: overall architecture with three agentgateway deployments" font-family="Segoe UI, Helvetica, Arial, sans-serif">
   <title>Agentic incident triage: overall architecture</title>
   <defs>
     <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
@@ -8,25 +8,27 @@
       .box { fill: #ffffff; stroke: #4b5563; stroke-width: 1.5; }
       .prod { fill: #ffd9b8; stroke: #4b5563; stroke-width: 1.5; }
       .state { fill: #cfe2ff; stroke: #4b5563; stroke-width: 1.5; }
-      .gw { fill: #eef2ff; stroke: #111827; stroke-width: 2.6; }
+      .gw { fill: #eef2ff; stroke: #111827; stroke-width: 2.4; }
       .group { fill: #fafafa; stroke: #9ca3af; stroke-width: 1.2; stroke-dasharray: 6 4; }
       .flow { fill: none; stroke: #374151; stroke-width: 1.6; marker-end: url(#ah); }
       .both { fill: none; stroke: #374151; stroke-width: 1.6; marker-start: url(#ah); marker-end: url(#ah); }
+      .direct { fill: none; stroke: #6b7280; stroke-width: 1.5; stroke-dasharray: 5 4; }
+      .directa { fill: none; stroke: #6b7280; stroke-width: 1.5; stroke-dasharray: 5 4; marker-end: url(#ah); }
       .t { font-size: 15px; font-weight: 600; fill: #111827; text-anchor: middle; }
       .s { font-size: 12px; fill: #4b5563; text-anchor: middle; }
       .lbl { font-size: 11.5px; fill: #374151; }
       .grp { font-size: 13px; font-weight: 600; fill: #4b5563; }
-      .gh { font-size: 13px; font-weight: 700; fill: #111827; text-anchor: middle; }
+      .gt { font-size: 17px; font-weight: 700; fill: #111827; text-anchor: middle; }
       .gs { font-size: 12px; fill: #374151; text-anchor: middle; }
       .note { font-size: 12.5px; fill: #374151; }
     </style>
   </defs>
 
-  <rect x="0" y="0" width="1400" height="1100" fill="#ffffff"/>
+  <rect x="0" y="0" width="1400" height="1060" fill="#ffffff"/>
 
   <!-- Title -->
   <text x="20" y="36" font-size="22" font-weight="700" fill="#111827">Agentic incident triage: overall architecture</text>
-  <text x="20" y="60" font-size="13" fill="#4b5563">Every call, internal or external, passes through agentgateway. No component talks to another directly. Numbers follow the end-to-end flow below the diagram.</text>
+  <text x="20" y="60" font-size="13" fill="#4b5563">Every agent, tool, model and outside call passes through agentgateway, run as three deployments with one set of policies. Data stores and telemetry are reached directly.</text>
 
   <!-- Kubernetes platform -->
   <rect class="group" x="20" y="74" width="1360" height="90" rx="12"/>
@@ -44,128 +46,147 @@
   <path class="flow" d="M500,127 H560"/>
   <path class="flow" d="M820,127 H1120"/>
 
-  <!-- Alert into the gateway -->
-  <path class="flow" d="M1240,150 V180 H760 V200"/>
-  <text class="lbl" x="880" y="196">1. alert webhook (HTTPS)</text>
+  <!-- Alertmanager into edge -->
+  <path class="flow" d="M1200,150 V176 H760 V190"/>
+  <text class="lbl" x="880" y="192">1. alert webhook (HTTPS)</text>
+  <!-- Alertmanager straight to paging (not through agentgateway) -->
+  <path class="directa" d="M1340,150 V176 H1385 V445 H1360"/>
 
-  <!-- agentgateway hub -->
-  <rect class="gw" x="560" y="200" width="280" height="740" rx="14"/>
-  <text x="700" y="238" font-size="24" font-weight="700" fill="#111827" text-anchor="middle">agentgateway</text>
-  <text class="gs" x="700" y="260">the only gateway: internal and external</text>
-  <text class="gh" x="700" y="300">Routes</text>
-  <text class="gs" x="700" y="322">HTTP: Alertmanager, Slack, paging</text>
-  <text class="gs" x="700" y="342">A2A: supervisor → agents</text>
-  <text class="gs" x="700" y="362">MCP: agents, Executor → tools</text>
-  <text class="gs" x="700" y="382">LLM: embeddings and chat models</text>
-  <text class="gs" x="700" y="402">TCP: Postgres, Redis</text>
-  <text class="gs" x="700" y="422">OTLP: telemetry</text>
-  <text class="gh" x="700" y="470">On every call</text>
-  <text class="gs" x="700" y="492">identity of the calling service</text>
-  <text class="gs" x="700" y="512">allow rules and scope</text>
-  <text class="gs" x="700" y="532">approval token on writes</text>
-  <text class="gs" x="700" y="552">audit log</text>
-  <text class="gs" x="700" y="572">policy engine: OPA or Cerbos</text>
-  <text class="gh" x="700" y="620">Always denied</text>
-  <text class="gs" x="700" y="642">agent → agent</text>
-  <text class="gs" x="700" y="662">any pod → anything directly</text>
-  <text class="gs" x="700" y="682">writes without approval</text>
-  <text class="gs" x="700" y="740">Several replicas across nodes.</text>
-  <text class="gs" x="700" y="760">If it is down, everything stops.</text>
+  <!-- ===== Gateways ===== -->
+  <rect class="gw" x="560" y="190" width="280" height="140" rx="14"/>
+  <text class="gt" x="700" y="218">agentgateway edge</text>
+  <text class="gs" x="700" y="240">inbound HTTPS only</text>
+  <text class="gs" x="700" y="262">Alertmanager → Intake</text>
+  <text class="gs" x="700" y="280">Slack clicks → approval endpoint</text>
+  <text class="gs" x="700" y="310">3+ replicas across zones</text>
 
-  <!-- Left column: internal services -->
-  <rect class="box" x="40" y="230" width="400" height="70" rx="10"/>
-  <text class="t" x="240" y="258">Intake service</text>
-  <text class="s" x="240" y="279">verify, dedupe, incident ID, start-run job</text>
-  <path class="both" d="M440,265 H560"/>
-  <text class="lbl" x="452" y="257">2: HTTP, LLM, TCP</text>
+  <rect class="gw" x="560" y="360" width="280" height="160" rx="14"/>
+  <text class="gt" x="700" y="388">agentgateway egress</text>
+  <text class="gs" x="700" y="410">outbound calls only</text>
+  <text class="gs" x="700" y="432">LLM routes: embeddings, chat</text>
+  <text class="gs" x="700" y="450">HTTPS: Slack API, paging tool</text>
+  <text class="gs" x="700" y="468">holds the outside API keys</text>
+  <text class="gs" x="700" y="500">3+ replicas across zones</text>
 
-  <rect class="box" x="40" y="330" width="400" height="160" rx="10"/>
-  <text class="t" x="240" y="356">Graph worker pods</text>
-  <text class="s" x="240" y="376">supervisor graph, one incident per pod</text>
-  <rect class="box" x="60" y="392" width="110" height="30" rx="6"/>
-  <text class="s" x="115" y="412" fill="#111827">Supervisor</text>
-  <rect class="prod" x="180" y="392" width="120" height="30" rx="6"/>
-  <text class="s" x="240" y="412" fill="#111827">Human gate</text>
-  <rect class="prod" x="310" y="392" width="110" height="30" rx="6"/>
-  <text class="s" x="365" y="412" fill="#111827">Executor</text>
-  <text class="s" x="240" y="448">3 to 9: claim jobs, call agents, checkpoint,</text>
-  <text class="s" x="240" y="466">commit events, run one approved step</text>
-  <path class="both" d="M440,410 H560"/>
-  <text class="lbl" x="446" y="402">A2A, MCP, LLM, TCP</text>
+  <rect class="gw" x="560" y="550" width="280" height="210" rx="14"/>
+  <text class="gt" x="700" y="578">agentgateway internal</text>
+  <text class="gs" x="700" y="600">A2A: supervisor → agents only</text>
+  <text class="gs" x="700" y="618">MCP: agents, Executor → tools</text>
+  <text class="gs" x="700" y="636">identity, scope, audit per call</text>
+  <text class="gs" x="700" y="654">writes need the approval token</text>
+  <text class="gs" x="700" y="672">kill switch checked here</text>
+  <text class="gs" x="700" y="696" font-weight="700">denied: agent → agent</text>
+  <text class="gs" x="700" y="740">3+ replicas across zones</text>
+  <text class="lbl" x="560" y="782" fill="#6b7280">One config repo and one policy engine</text>
+  <text class="lbl" x="560" y="798" fill="#6b7280">(OPA or Cerbos) for all three deployments</text>
 
-  <rect class="box" x="40" y="520" width="400" height="64" rx="10"/>
-  <text class="t" x="240" y="546">Approval endpoint</text>
-  <text class="s" x="240" y="566">verifies Slack clicks, writes a resume job</text>
-  <path class="both" d="M440,552 H560"/>
-  <text class="lbl" x="466" y="544">HTTP, TCP</text>
+  <!-- ===== Left: internal services ===== -->
+  <rect class="box" x="50" y="200" width="390" height="52" rx="10"/>
+  <text class="t" x="245" y="222">Approval endpoint</text>
+  <text class="s" x="245" y="241">verifies Slack clicks, writes a resume job</text>
+  <path class="flow" d="M560,226 H440"/>
 
-  <rect class="box" x="40" y="610" width="400" height="64" rx="10"/>
-  <text class="t" x="240" y="636">Notifier</text>
-  <text class="s" x="240" y="656">10: new events to Slack posts and pages</text>
-  <path class="both" d="M440,642 H560"/>
-  <text class="lbl" x="458" y="634">TCP, HTTPS</text>
+  <rect class="box" x="50" y="268" width="390" height="62" rx="10"/>
+  <text class="t" x="245" y="292">Intake service</text>
+  <text class="s" x="245" y="312">verify, dedupe, incident ID, start-run job</text>
+  <path class="flow" d="M560,288 H440"/>
+  <text class="lbl" x="458" y="282">2: webhook</text>
+  <path class="flow" d="M440,318 H500 V385 H560"/>
+  <text class="lbl" x="508" y="352">embeddings</text>
 
-  <!-- Right column: agents, tools, models, data, outside -->
-  <rect class="box" x="960" y="230" width="400" height="110" rx="10"/>
-  <text class="t" x="1160" y="254">Agent services (A2A)</text>
-  <text class="s" x="1160" y="274">Traces · Metrics · Logs · Kubernetes · Change</text>
-  <text class="s" x="1160" y="292">Critic · Verify</text>
-  <text class="s" x="1160" y="314">own identity each; their LLM and MCP calls</text>
-  <text class="s" x="1160" y="330">also go back through agentgateway</text>
-  <path class="both" d="M840,285 H960"/>
-  <text class="lbl" x="860" y="277">4, 6, 9: A2A</text>
+  <rect class="box" x="50" y="400" width="390" height="60" rx="10"/>
+  <text class="t" x="245" y="424">Notifier</text>
+  <text class="s" x="245" y="444">10: new events to Slack posts and pages</text>
+  <path class="flow" d="M440,430 H560"/>
 
-  <rect class="box" x="960" y="365" width="400" height="72" rx="10"/>
-  <text class="t" x="1160" y="389">Tools (MCP servers)</text>
-  <text class="s" x="1160" y="409">telemetry stores, Kubernetes API,</text>
-  <text class="s" x="1160" y="426">deploy history, runbook steps</text>
-  <path class="both" d="M840,401 H960"/>
-  <text class="lbl" x="872" y="393">4, 8: MCP</text>
+  <rect class="box" x="50" y="485" width="390" height="215" rx="10"/>
+  <text class="t" x="245" y="512">Graph worker pods</text>
+  <text class="s" x="245" y="531">supervisor graph, one incident per pod</text>
+  <rect class="box" x="70" y="550" width="110" height="32" rx="6"/>
+  <text class="s" x="125" y="571" fill="#111827">Supervisor</text>
+  <rect class="prod" x="190" y="550" width="120" height="32" rx="6"/>
+  <text class="s" x="250" y="571" fill="#111827">Human gate</text>
+  <rect class="prod" x="320" y="550" width="105" height="32" rx="6"/>
+  <text class="s" x="372" y="571" fill="#111827">Executor</text>
+  <text class="s" x="245" y="620">3 to 9: claim jobs, call agents,</text>
+  <text class="s" x="245" y="638">checkpoint, commit events,</text>
+  <text class="s" x="245" y="656">run one approved step</text>
+  <path class="flow" d="M440,505 H560"/>
+  <text class="lbl" x="472" y="498">LLM</text>
+  <path class="both" d="M440,640 H560"/>
+  <text class="lbl" x="460" y="632">A2A, MCP</text>
 
-  <rect class="box" x="960" y="460" width="400" height="72" rx="10"/>
-  <text class="t" x="1160" y="484">Model APIs (external)</text>
-  <text class="s" x="1160" y="504">OpenAI text-embedding-3-small (Intake)</text>
-  <text class="s" x="1160" y="521">LLM provider (supervisor and agents)</text>
-  <path class="both" d="M840,496 H960"/>
-  <text class="lbl" x="868" y="488">LLM routes</text>
+  <!-- ===== Right: agents, tools, outside ===== -->
+  <rect class="box" x="960" y="240" width="400" height="160" rx="10"/>
+  <text class="t" x="1160" y="268">Slack (external)</text>
+  <text class="s" x="1160" y="290">approval buttons, incident threads</text>
+  <path class="flow" d="M960,280 H840"/>
+  <text class="lbl" x="862" y="272">approval clicks</text>
+  <path class="flow" d="M840,380 H960"/>
+  <text class="lbl" x="862" y="372">posts, edits</text>
 
-  <rect class="state" x="960" y="555" width="400" height="64" rx="10"/>
-  <text class="t" x="1160" y="581">Postgres</text>
-  <text class="s" x="1160" y="601">incident record (supervisor only writer), run_jobs</text>
-  <path class="both" d="M840,587 H960"/>
-  <text class="lbl" x="886" y="579">TCP</text>
+  <rect class="box" x="960" y="420" width="400" height="50" rx="10"/>
+  <text class="t" x="1160" y="450">Paging tool (external)</text>
+  <path class="flow" d="M840,445 H960"/>
+  <text class="lbl" x="880" y="437">pages</text>
 
-  <rect class="box" x="960" y="640" width="400" height="64" rx="10"/>
-  <text class="t" x="1160" y="666">Redis</text>
-  <text class="s" x="1160" y="686">checkpoints, semantic cache</text>
-  <path class="both" d="M840,672 H960"/>
-  <text class="lbl" x="886" y="664">TCP</text>
+  <rect class="box" x="960" y="480" width="400" height="56" rx="10"/>
+  <text class="t" x="1160" y="502">Model APIs (external)</text>
+  <text class="s" x="1160" y="522">OpenAI text-embedding-3-small · LLM provider</text>
+  <path class="flow" d="M840,505 H960"/>
+  <text class="lbl" x="864" y="497">LLM routes</text>
 
-  <rect class="box" x="960" y="725" width="400" height="64" rx="10"/>
-  <text class="t" x="1160" y="751">Slack and paging tool (external)</text>
-  <text class="s" x="1160" y="771">approval clicks in, posts and pages out</text>
-  <path class="both" d="M840,757 H960"/>
-  <text class="lbl" x="876" y="749">HTTPS</text>
+  <rect class="box" x="960" y="560" width="400" height="110" rx="10"/>
+  <text class="t" x="1160" y="584">Agent services (A2A)</text>
+  <text class="s" x="1160" y="604">Traces · Metrics · Logs · Kubernetes · Change</text>
+  <text class="s" x="1160" y="621">Critic · Verify</text>
+  <text class="s" x="1160" y="642">own identity each; tool calls back through internal,</text>
+  <text class="s" x="1160" y="659">model calls through egress; no route to data stores</text>
+  <path class="both" d="M840,615 H960"/>
+  <text class="lbl" x="866" y="607">4, 6, 9: A2A</text>
 
-  <rect class="box" x="960" y="810" width="400" height="64" rx="10"/>
-  <text class="t" x="1160" y="836">OTel Collector</text>
-  <text class="s" x="1160" y="856">OTLP from every component</text>
-  <path class="flow" d="M840,842 H960"/>
-  <text class="lbl" x="880" y="834">OTLP</text>
+  <rect class="box" x="960" y="690" width="400" height="70" rx="10"/>
+  <text class="t" x="1160" y="714">Tools (MCP servers)</text>
+  <text class="s" x="1160" y="734">telemetry stores, Kubernetes API,</text>
+  <text class="s" x="1160" y="750">deploy history, runbook steps</text>
+  <path class="both" d="M840,725 H960"/>
+  <text class="lbl" x="872" y="717">4, 8: MCP</text>
 
-  <!-- Logical flow -->
-  <text class="note" x="20" y="978" font-weight="600">End-to-end flow (each step passes through agentgateway):</text>
-  <text class="note" x="20" y="999">1 alert → 2 Intake → 3 supervisor plans → 4 specialists investigate → 5 supervisor commits → 6 critic ranks (max 3 rounds) → 7 human gate</text>
-  <text class="note" x="20" y="1019">→ 8 Executor runs one approved step → 9 Verify (reopen max 2) → 10 Notifier turns every event into Slack updates and pages.</text>
+  <!-- ===== Direct connections ===== -->
+  <path class="direct" d="M50,226 H32"/>
+  <path class="direct" d="M50,299 H32"/>
+  <path class="direct" d="M50,430 H32"/>
+  <path class="direct" d="M50,592 H32"/>
+  <path class="directa" d="M32,226 V828"/>
+  <text class="lbl" x="0" y="0" fill="#6b7280" transform="translate(24,760) rotate(-90)" text-anchor="middle">direct, mutual TLS</text>
+
+  <rect class="group" x="20" y="828" width="1360" height="96" rx="12"/>
+  <text class="grp" x="44" y="848">Reached directly, not through agentgateway: mutual TLS, network policy, a separate user per service</text>
+  <rect class="state" x="44" y="858" width="420" height="54" rx="10"/>
+  <text class="t" x="254" y="880">Postgres</text>
+  <text class="s" x="254" y="899">incident record (supervisor only writer), run_jobs</text>
+  <rect class="box" x="490" y="858" width="420" height="54" rx="10"/>
+  <text class="t" x="700" y="880">Redis</text>
+  <text class="s" x="700" y="899">checkpoints, semantic cache</text>
+  <rect class="box" x="936" y="858" width="420" height="54" rx="10"/>
+  <text class="t" x="1146" y="880">OTel Collector</text>
+  <text class="s" x="1146" y="899">OTLP from every component and gateway</text>
+
+  <!-- Flow -->
+  <text class="note" x="20" y="950" font-weight="600">End-to-end flow:</text>
+  <text class="note" x="20" y="970">1 alert → 2 Intake → 3 supervisor plans → 4 specialists investigate → 5 supervisor commits → 6 critic ranks (max 3 rounds) → 7 human gate</text>
+  <text class="note" x="20" y="990">→ 8 Executor runs one approved step → 9 Verify (reopen max 2) → 10 Notifier turns every event into Slack updates and pages.</text>
 
   <!-- Legend -->
-  <rect class="gw" x="20" y="1040" width="22" height="16" rx="3"/>
-  <text class="lbl" x="50" y="1053">agentgateway</text>
-  <rect class="prod" x="160" y="1040" width="22" height="16" rx="3"/>
-  <text class="lbl" x="190" y="1053">can change production</text>
-  <rect class="state" x="350" y="1040" width="22" height="16" rx="3"/>
-  <text class="lbl" x="380" y="1053">permanent record</text>
-  <path class="both" d="M510,1048 H560"/>
-  <text class="lbl" x="570" y="1053">calls both ways</text>
-  <text class="lbl" x="20" y="1084" fill="#6b7280">Not through agentgateway: its own telemetry, and the platform alert that pages a human if agentgateway itself is down.</text>
+  <rect class="gw" x="20" y="1012" width="22" height="16" rx="3"/>
+  <text class="lbl" x="50" y="1025">agentgateway</text>
+  <rect class="prod" x="160" y="1012" width="22" height="16" rx="3"/>
+  <text class="lbl" x="190" y="1025">can change production</text>
+  <rect class="state" x="350" y="1012" width="22" height="16" rx="3"/>
+  <text class="lbl" x="380" y="1025">permanent record</text>
+  <path class="flow" d="M510,1020 H560"/>
+  <text class="lbl" x="570" y="1025">call through agentgateway</text>
+  <path class="directa" d="M740,1020 H790"/>
+  <text class="lbl" x="800" y="1025">direct, not through agentgateway</text>
+  <text class="lbl" x="20" y="1048" fill="#6b7280">Dashed line on the right: Alertmanager pages humans for critical alerts and gateway failures directly, so paging never depends on agentgateway.</text>
 </svg>

@@ -12,33 +12,33 @@ Its responsibilities, the incident ID and duplicate detection are described in [
 
 ```mermaid
 flowchart LR
-  AM["Alertmanager"] -->|"1. alert webhook (HTTPS)"| AG{{"agentgateway"}}
-  AG -->|"1. webhook (shared secret or mTLS)"| IN["Intake service"]
-  IN <-->|"2 to 4, 8: every outbound call"| AG
-  AG <-->|"2. embeddings (LLM route)"| EMB["OpenAI text-embedding-3-small"]
-  AG <-->|"3. TCP"| SC[("Redis semantic cache")]
-  AG <-->|"4. TCP: one transaction"| DB[("Postgres: incident record and run_jobs table")]
-  AG -->|"8. OTLP"| OT["OTel Collector"]
-  GW["Graph workers (LangGraph)"] -.->|"5. claim start-run job, also via agentgateway"| AG
+  AM["Alertmanager"] -->|"1. alert webhook (HTTPS)"| EDGE{{"agentgateway edge"}}
+  EDGE -->|"1. webhook (shared secret or mTLS)"| IN["Intake service"]
+  IN -->|"2. embeddings"| EG{{"agentgateway egress"}}
+  EG <-->|"2. LLM route"| EMB["OpenAI text-embedding-3-small"]
+  IN <-->|"3. direct, mTLS"| SC[("Redis semantic cache")]
+  IN <-->|"4. direct, mTLS: one transaction"| DB[("Postgres: incident record and run_jobs table")]
+  IN -->|"8. OTLP, direct"| OT["OTel Collector"]
+  GW["Graph workers (LangGraph)"] -.->|"5. claim start-run job"| DB
   DB -.->|"new event (read by Notifier, not Intake)"| NT["Notifier"]
   SEC["Kubernetes Secret"] -.->|"webhook secret"| IN
 ```
 
-Every connection in and out of Intake passes through agentgateway, the only gateway in the system ([doc 04](../04-tool-gateway-and-permissions.md#one-gateway-for-all-communication)). Intake has no direct path to Alertmanager, OpenAI, Redis, Postgres or the OTel Collector. Solid arrows are calls. Dotted arrows are indirect: Intake never calls the Notifier or Slack. They react to the event Intake writes. Intake also never calls the graph workers. They pick up the job Intake writes to Postgres.
+Alerts reach Intake only through the agentgateway edge deployment, and its only outside call, to OpenAI, leaves through the egress deployment. Redis, Postgres and the OTel Collector are reached directly over mutual TLS, so a gateway fault never stops Intake from recording an alert ([doc 04](../04-tool-gateway-and-permissions.md#one-gateway-product-three-deployments)). Solid arrows are calls. Dotted arrows are indirect: Intake never calls the Notifier or Slack. They react to the event Intake writes. Intake also never calls the graph workers. They pick up the job Intake writes to Postgres.
 
 ## Summary of interactions
 
 | # | Component | Direction | Why Intake needs it | Detail |
 |---|---|---|---|---|
-| 0 | agentgateway | Every call, in and out | The only path to and from every other component |  [doc 04](../04-tool-gateway-and-permissions.md#one-gateway-for-all-communication) |
-| 1 | Alertmanager | Inbound, through agentgateway | The only source of alerts | [Alertmanager](interactions.md#1-alertmanager) |
-| 2 | Embedding model: OpenAI `text-embedding-3-small` | Outbound, external API | Turns alert text into a vector for similarity search | [Embedding model](interactions.md#2-embedding-model) |
-| 3 | Redis semantic cache | Outbound, read and write | Finds an open incident that the alert repeats | [Redis semantic cache](interactions.md#3-redis-semantic-cache) |
-| 4 | Incident record database (Postgres) | Outbound, read and write | Creates or finds the incident, writes the first event and, for a new incident, a start-run job, all in one transaction. Its unique key is the safety net against duplicates. | [Incident record database](interactions.md#4-incident-record-database-postgres) |
+| 0 | agentgateway (edge and egress) | Inbound alerts, outbound embedding calls | The only way in from Alertmanager and the only way out to OpenAI | [doc 04](../04-tool-gateway-and-permissions.md#one-gateway-product-three-deployments) |
+| 1 | Alertmanager | Inbound, through the agentgateway edge | The only source of alerts | [Alertmanager](interactions.md#1-alertmanager) |
+| 2 | Embedding model: OpenAI `text-embedding-3-small` | Outbound, through the agentgateway egress | Turns alert text into a vector for similarity search | [Embedding model](interactions.md#2-embedding-model) |
+| 3 | Redis semantic cache | Direct, mTLS, read and write | Finds an open incident that the alert repeats | [Redis semantic cache](interactions.md#3-redis-semantic-cache) |
+| 4 | Incident record database (Postgres) | Direct, mTLS, read and write | Creates or finds the incident, writes the first event and, for a new incident, a start-run job, all in one transaction. Its unique key is the safety net against duplicates. | [Incident record database](interactions.md#4-incident-record-database-postgres) |
 | 5 | Graph workers | Indirect, through the `run_jobs` table | Workers claim the start-run job, so Alertmanager never waits for a graph run | [Graph workers](interactions.md#5-graph-workers-through-the-postgres-job-table) |
 | 6 | Notifier and Slack | Indirect | They react to the event Intake writes | [Notifier and Slack](interactions.md#6-notifier-and-slack-indirect) |
 | 7 | Kubernetes (Secret, Service, network policy) | Platform | Holds the webhook secret and limits who can reach Intake | [Kubernetes](interactions.md#7-kubernetes) |
-| 8 | OTel Collector | Outbound | Intake's own telemetry, so the front door can be watched | [OTel Collector](interactions.md#8-otel-collector-intakes-own-telemetry) |
+| 8 | OTel Collector | Outbound, direct | Intake's own telemetry, so the front door can be watched | [OTel Collector](interactions.md#8-otel-collector-intakes-own-telemetry) |
 
 ## What Intake does not talk to
 

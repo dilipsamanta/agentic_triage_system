@@ -1,6 +1,6 @@
 # Redis interactions
 
-Each section covers one component that talks to Redis: what it reads and writes, and what happens when Redis fails. Every client connects through agentgateway's TCP route, never directly ([doc 04](../04-tool-gateway-and-permissions.md#one-gateway-for-all-communication)). Items marked **Proposed** are design suggestions that the other docs do not settle yet.
+Each section covers one component that talks to Redis: what it reads and writes, and what happens when Redis fails. Clients connect directly over mutual TLS, not through agentgateway ([doc 04](../04-tool-gateway-and-permissions.md#one-gateway-product-three-deployments)). Items marked **Proposed** are design suggestions that the other docs do not settle yet.
 
 ## How the data is laid out
 
@@ -80,7 +80,7 @@ If this step fails, the TTLs still clean up. A closed incident's cache entry cou
 |---|---|
 | Where it runs | Managed Redis, or in-cluster as a StatefulSet with a persistent volume for AOF ([doc 02](../02-architecture.md#where-each-piece-runs-kubernetes)) |
 | Secret | Redis passwords for the Intake user and the graph-worker user |
-| Network policy | Ingress to Redis only from agentgateway (and from the replica for replication). Intake, the graph workers and the metrics exporter reach Redis through agentgateway's TCP route. |
+| Network policy | Ingress to Redis only from Intake, the graph workers and the metrics exporter (and from the replica for replication), all over mutual TLS. Agent services and agentgateway have no route to Redis. |
 | Version | Redis 8 or later (JSON, Query Engine and vector search built in), or Redis Stack on older versions |
 
 ## 6. Monitoring
