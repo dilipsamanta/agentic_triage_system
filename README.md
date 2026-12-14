@@ -24,7 +24,7 @@ Agents think, humans own writes. A supervisor routes each incident to five read-
 | 9 | [docs/09-decisions-and-tradeoffs.md](docs/09-decisions-and-tradeoffs.md) | Decision records and the hardest implementation challenges |
 | 10 | [docs/10-assumptions-and-open-questions.md](docs/10-assumptions-and-open-questions.md) | Numbers and tools assumed, open questions, rollout plan |
 
-Component folders, each with what the component talks to: [intake-service](docs/intake-service/README.md) · [redis](docs/redis/README.md) · [graph-workers](docs/graph-workers/README.md) · [notifier](docs/notifier/README.md) · [approval-endpoint](docs/approval-endpoint/README.md) · [executor](docs/executor/README.md)
+Component folders, each with what the component talks to: [intake-service](docs/intake-service/README.md) · [redis](docs/redis/README.md) · [graph-workers](docs/graph-workers/README.md) · [notifier](docs/notifier/README.md) · [approval-endpoint](docs/approval-endpoint/README.md) · [executor](docs/executor/README.md) · [verify](docs/verify/README.md)
 
 ## High-level diagram
 

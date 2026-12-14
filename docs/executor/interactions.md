@@ -110,7 +110,7 @@ The difference matters: a failed rollout is the Executor's failure. "Applied but
 
 ## 7. Verify (next in the graph)
 
-The Executor does not judge whether the fix worked. It hands Verify the step, the time it finished and the before and after state. Verify then checks the symptom from the original alert.
+The Executor does not judge whether the fix worked. It hands Verify the step, the time it finished and the before and after state. Verify then checks the symptom from the original alert ([verify/](../verify/README.md)).
 
 If Verify reopens the incident (at most 2 times), any new step goes through the human gate again with a new approval. A token is never reused.
 
