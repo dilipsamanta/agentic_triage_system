@@ -13,11 +13,11 @@ agentgateway sits in the middle as three deployments: edge for traffic coming in
 | Intake | Plain code (small web service) | Receives the Alertmanager webhook, verifies it, groups and deduplicates, creates or finds the incident, writes the first event, starts the graph run |
 | Redis semantic cache | Redis (vector search) | Finds similar open alerts so repeats attach to an existing incident |
 | Supervisor | LangGraph node (LLM plus code) | Routes work, enforces budgets, validates agent results, and is the only writer to the incident record. Details: [graph-workers/supervisor/](graph-workers/supervisor/README.md). |
-| Traces agent | LLM agent service (A2A), read-only | Slow or failing spans to and from the service in the time window |
-| Metrics agent | LLM agent service (A2A), read-only | Rates, errors, saturation, SLO burn, memory and CPU around the first symptom |
-| Logs agent | LLM agent service (A2A), read-only | Error patterns, last lines before a container exit |
-| Kubernetes agent | LLM agent service (A2A), read-only | Pod and container state, last exit reason, restarts, events, rollouts |
-| Change agent | LLM agent service (A2A), read-only | Deploys, GitOps syncs, config and flag changes in the recent window |
+| Traces agent | LLM agent service (A2A), read-only | Slow or failing spans to and from the service in the time window. Details: [graph-workers/traces-agent/](graph-workers/traces-agent/README.md). |
+| Metrics agent | LLM agent service (A2A), read-only | Rates, errors, saturation, SLO burn, memory and CPU around the first symptom. Details: [graph-workers/metrics-agent/](graph-workers/metrics-agent/README.md). |
+| Logs agent | LLM agent service (A2A), read-only | Error patterns, last lines before a container exit. Details: [graph-workers/logs-agent/](graph-workers/logs-agent/README.md). |
+| Kubernetes agent | LLM agent service (A2A), read-only | Pod and container state, last exit reason, restarts, events, rollouts. Details: [graph-workers/kubernetes-agent/](graph-workers/kubernetes-agent/README.md). |
+| Change agent | LLM agent service (A2A), read-only | Deploys, GitOps syncs, config and flag changes in the recent window. Details: [graph-workers/change-agent/](graph-workers/change-agent/README.md). |
 | Critic | LLM agent service (A2A), no tools | Compares findings, checks evidence, matches runbooks, ranks causes or asks for another round. Details: [graph-workers/critic/](graph-workers/critic/README.md). |
 | Human gate | LangGraph `interrupt` plus Slack | Pauses the graph and asks the on-call to approve or reject one exact action |
 | Executor | Plain code plus narrow tools | Runs one pre-approved runbook step (rollback, scale, restart) in one namespace. Details: [executor/](executor/README.md). |
