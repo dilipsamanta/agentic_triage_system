@@ -127,7 +127,7 @@ Intake writes only these first events. After that, the Supervisor is the only wr
 
 ## 5. Graph workers, through the Postgres job table
 
-Intake does not call the graph workers. It leaves a start-run job in a `run_jobs` table in the same Postgres database, and a worker claims it.
+Intake does not call the graph workers. It leaves a start-run job in a `run_jobs` table in the same Postgres database, and a worker claims it. Everything else the workers talk to is in [graph-workers/](../graph-workers/README.md).
 
 | | |
 |---|---|

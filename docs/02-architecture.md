@@ -114,7 +114,7 @@ Keeping the edges deterministic means a confused or manipulated agent cannot ski
 | Piece | Suggested shape |
 |---|---|
 | Intake | Small Deployment behind a Service. Replies fast and hands work to the graph workers through the Postgres job table. |
-| Graph workers | Separate Deployment. Claim start-run jobs from Postgres. Stateless, can be killed at any time because state is in Redis. |
+| Graph workers | Separate Deployment. Claim start-run jobs from Postgres. Stateless, can be killed at any time because state is in Redis. Interactions: [graph-workers/](graph-workers/README.md). |
 | Notifier | Small Deployment (or a worker in the same service) subscribed to the incident record. |
 | Tool gateway | Deployment in front of all tool backends. Agents can only reach the gateway (network policy). |
 | Redis | Managed or in-cluster with persistence on, plus a replica. Holds checkpoints and the semantic cache. |

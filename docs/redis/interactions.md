@@ -33,6 +33,8 @@ Each section covers one component that talks to Redis: what it reads and writes,
 
 ## 2. Graph workers (checkpoints)
 
+Everything else the workers talk to is in [graph-workers/](../graph-workers/README.md).
+
 | | |
 |---|---|
 | Direction | Graph workers call Redis through LangGraph's `RedisSaver`. Read and write. |
