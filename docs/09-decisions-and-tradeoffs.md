@@ -1,0 +1,44 @@
+# 9. Decisions and trade-offs
+
+Short, ADR-style records. Each says what was chosen, why, and what it costs.
+
+| # | Decision | Why | Cost / trade-off |
+|---|---|---|---|
+| 1 | Separate specialist agents (Traces, Metrics, Logs, Kubernetes, Change), run in parallel | Each has a narrow prompt and a narrow tool set, so it is easier to test, permission and debug. Parallel runs cut time to evidence. | More nodes, more tokens, a merge step. |
+| 2 | Supervisor is the only router and the only writer to the record | One place to enforce caps, budgets and validation. Agents cannot call each other or rewrite history. | Supervisor is a bottleneck and must stay simple. |
+| 3 | Intake, Notifier, Executor and gateway are plain code | Edges that must always happen should not depend on a model. | Less flexibility at those edges. |
+| 4 | Incident record (permanent) separate from checkpoint (resume state) | Different lifetimes and readers. Audit must outlive Redis TTLs. | Two stores to run and keep consistent. |
+| 5 | Redis for checkpoints | Fast, fits `thread_id` per incident, same Redis can serve the semantic cache. | Needs Redis 8+ or Stack, and AOF plus a replica, or a restart loses in-flight runs. |
+| 6 | Redis semantic cache for duplicate alerts (replaced an exact-key design) | Catches repeats worded differently. | Wrong merges possible. Mitigated by same-service filter, tuned score limit, logged merges, DB unique key backstop. |
+| 7 | Tool gateway enforces identity, scope, approval and audit | A prompt is advice; a gateway is a control. | An extra hop and an extra component. Custom approval-token check needed. |
+| 8 | Human approval for every write | Rollback, scale and restart change production. | Slower recovery when the on-call is away. Escalation covers that. |
+| 9 | Capped loops, escalation as the default exit | Agents that loop burn money and time. | Some incidents hand over before an answer is found. |
+| 10 | Slack for human interaction, with a paging tool in parallel | Where the team already works. | Slack is not a pager. |
+
+## Three challenges (interview-ready)
+
+### 1. Making production access safe
+
+**Problem.** An agent that can read everything and change production is one bad prompt, or one injected log line, from an outage.
+
+**What I did.** Moved enforcement out of the model. Read-only specialists with narrow scopes, all calls through a tool gateway that checks identity, role and scope and keeps the credentials. Writes only with an approval token for one exact action. Kubernetes RBAC and network policy as a second layer. Every call audited.
+
+**Lesson.** Treat tool output as data, never instructions, and make the unsafe path impossible rather than discouraged.
+
+### 2. Treating agents as a distributed system
+
+**Problem.** Loops, retries, partial failures, pod restarts, double messages.
+
+**What I did.** Checkpoints keyed by incident ID so a worker can die and another resumes. Counters in state so a restart cannot reset a cap. Hard caps on evidence rounds, retries, tool calls and budgets. Idempotency keys on writes and Slack posts. Escalation to the on-call as the default exit.
+
+**Lesson.** Design for failure first. Reliability here is mostly classic distributed-systems work around the model.
+
+### 3. Signal quality and trust
+
+**Problem.** Noisy or missing telemetry, duplicate alerts, and engineers who stop trusting a tool that is confidently wrong.
+
+**What I did.** Specialists must report what they could not check, and a gap is "unknown", not "healthy". Findings carry evidence IDs so the on-call can verify them. Semantic dedup with guards. Run in shadow mode first and compare with what humans decided.
+
+**Lesson.** Trust is earned with evidence links and honest uncertainty, and it is the real adoption metric.
+
+> Tie each story to a number from your own experience when you tell it (your profile has several power numbers). The figures in these docs are design assumptions, not results.

@@ -1,0 +1,114 @@
+# 2. Architecture
+
+## Components
+
+| Component | Type | Responsibility |
+|---|---|---|
+| Intake | Plain code (small web service) | Receives the Alertmanager webhook, verifies it, groups and deduplicates, creates or finds the incident, writes the first event, starts the graph run |
+| Redis semantic cache | Redis (vector search) | Finds similar open alerts so repeats attach to an existing incident |
+| Supervisor | LangGraph node (LLM plus code) | Routes work, enforces budgets, validates agent results, and is the only writer to the incident record |
+| Traces agent | LLM agent, read-only | Slow or failing spans to and from the service in the time window |
+| Metrics agent | LLM agent, read-only | Rates, errors, saturation, SLO burn, memory and CPU around the first symptom |
+| Logs agent | LLM agent, read-only | Error patterns, last lines before a container exit |
+| Kubernetes agent | LLM agent, read-only | Pod and container state, last exit reason, restarts, events, rollouts |
+| Change agent | LLM agent, read-only | Deploys, GitOps syncs, config and flag changes in the recent window |
+| Critic | LLM agent, no tools | Compares findings, checks evidence, matches runbooks, ranks causes or asks for another round |
+| Human gate | LangGraph `interrupt` plus Slack | Pauses the graph and asks the on-call to approve or reject one exact action |
+| Executor | Plain code plus narrow tools | Runs one pre-approved runbook step (rollback, scale, restart) in one namespace |
+| Verify | LLM plus metrics checks | Checks whether the symptom recovered, reopens the incident if not |
+| Notifier | Plain code | Reads new events from the incident record and posts all Slack messages |
+| Tool gateway | Off-the-shelf MCP gateway plus policy engine | Identity, role, scope and audit for every tool call |
+| Incident record | Durable store, append-only | The permanent history of the incident |
+| Checkpointer | Redis | The graph's internal save file, used to resume after a crash or an approval pause |
+
+## End-to-end flow
+
+1. **Platform emits signals.** App pods emit OTLP. The OTel Collector batches, samples and redacts, then writes to the telemetry stores. Alert rules (SLO burn, error rules) fire through Alertmanager.
+2. **Intake.** Alertmanager calls the Intake webhook. Intake verifies it, normalises the payload, checks the Redis semantic cache for a similar open incident, and either attaches the alert or creates a new incident ID. It writes an "incident opened" event and starts the graph with the incident ID as the `thread_id`.
+3. **Supervisor plans.** It reads a snapshot of the record and fans out to the five specialists in parallel.
+4. **Specialists investigate.** Each is a small bounded loop: choose a query, read the result, decide. All tool calls go through the tool gateway. Each returns a typed finding, never raw data.
+5. **Supervisor commits.** It validates the findings and appends them to the incident record. A reducer merges parallel results under separate keys.
+6. **Critic reviews.** It either ranks causes or asks for one more evidence round (maximum 3).
+7. **Human gate.** If a fix is proposed, the graph pauses with `interrupt`. The Notifier posts an approval card in Slack. The on-call approves or rejects.
+8. **Executor.** On approval, the graph resumes with the approval. The Executor runs one runbook step. The gateway checks the approval token for that exact action.
+9. **Verify.** If metrics recover, the incident closes. If not, it reopens (maximum 2 retries).
+10. **Always:** the Notifier turns every new event into a Slack update, and any cap or failure ends in a page to the on-call with the record attached.
+
+## LangGraph mapping
+
+| Concept in this design | LangGraph feature |
+|---|---|
+| Supervisor, specialists, critic, executor, verify | Nodes |
+| Fan out to five specialists in parallel | `Send` API (or parallel edges) |
+| Merge parallel results without overwriting | State channel with a reducer, one key per specialist |
+| Pause for human approval | `interrupt()` |
+| Resume with the approval | `Command(resume=...)` on the same `thread_id` |
+| Survive a crash or a long pause | Checkpointer (Redis), keyed by incident ID |
+| Evidence-round and retry counters | Fields in graph state, so restarts cannot reset them |
+| Capped loops | Conditional edges that read the counters |
+
+### Illustrative sketch
+
+This is a sketch of the wiring, not tested code. Check names against the LangGraph version you install.
+
+```python
+from typing import Annotated, TypedDict
+from langgraph.graph import StateGraph, START, END
+from langgraph.types import Send, interrupt, Command
+from langgraph.checkpoint.redis import RedisSaver
+
+def merge_findings(old: dict, new: dict) -> dict:
+    return {**(old or {}), **(new or {})}
+
+class TriageState(TypedDict):
+    incident_id: str
+    alert: dict                                    # small pointer, not telemetry
+    findings: Annotated[dict, merge_findings]      # one key per specialist
+    hypotheses: list
+    rounds_used: int
+    budget: dict                                   # steps, tokens, minutes, dollars
+    proposed_action: dict | None
+
+SPECIALISTS = ["traces", "metrics", "logs", "kubernetes", "change"]
+
+def supervisor(state: TriageState):
+    ...  # validate, append to the incident record, update budget
+
+def fan_out(state: TriageState):
+    return [Send(name, state) for name in SPECIALISTS]
+
+def human_gate(state: TriageState):
+    decision = interrupt({"action": state["proposed_action"]})  # pauses here
+    return {"approval": decision}
+
+builder = StateGraph(TriageState)
+# add nodes: supervisor, the five specialists, critic, human_gate, executor, verify
+# add edges and conditional edges with the caps described in docs/05
+
+with RedisSaver.from_conn_info(host="redis", port=6379, db=0) as saver:
+    saver.setup()  # once, creates the indexes
+    graph = builder.compile(checkpointer=saver)
+    cfg = {"configurable": {"thread_id": "<incident id>"}}
+    graph.invoke({"incident_id": "<incident id>", "alert": {...}}, cfg)
+    # later, after approval in Slack:
+    graph.invoke(Command(resume={"approved": True, "by": "<user>"}), cfg)
+```
+
+## What is an LLM and what is plain code
+
+| LLM involved | Plain code (deterministic) |
+|---|---|
+| Supervisor routing, five specialists, critic, verify reasoning | Intake, semantic-cache lookup, notifier, tool gateway, executor step runner, budget and repeat checks, approval token check |
+
+Keeping the edges deterministic means a confused or manipulated agent cannot skip an update, widen its own permissions or approve its own action.
+
+## Where each piece runs (Kubernetes)
+
+| Piece | Suggested shape |
+|---|---|
+| Intake | Small Deployment behind a Service. Replies fast and hands work to a queue or worker. |
+| Graph workers | Separate Deployment. Stateless, can be killed at any time because state is in Redis. |
+| Notifier | Small Deployment (or a worker in the same service) subscribed to the incident record. |
+| Tool gateway | Deployment in front of all tool backends. Agents can only reach the gateway (network policy). |
+| Redis | Managed or in-cluster with persistence on, plus a replica. Holds checkpoints and the semantic cache. |
+| Incident record | Durable database, outside Redis. |

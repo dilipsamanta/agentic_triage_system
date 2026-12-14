@@ -1,0 +1,44 @@
+# 5. Failure handling and loops
+
+Assume every call can fail, hang or return something wrong. Assume every loop can run forever unless something stops it.
+
+## Failure modes and responses
+
+| Failure | Response |
+|---|---|
+| Tool timeout or transient error | Timeout, backoff retries. Idempotency keys on every write. |
+| One specialist fails or is blocked | It is skipped and noted. The others still report. The report says what was not checked. |
+| Malformed model output | One repair attempt, then the step is marked failed. |
+| Telemetry gap (sampled-out traces, collector lag, store down) | Reported as unknown, never as healthy. |
+| Conflicting or weak evidence | Flagged to the critic and the human, not smoothed over. |
+| Model or provider outage | Fall back to a second model, then to plain runbook lookup. |
+| Worker pod dies mid-run | Resume from the last checkpoint with the same incident ID. |
+| Redis down | Checkpoints and the semantic cache are unavailable. Intake falls back to the database unique key. New runs queue or escalate to a human. |
+| Slack down or rate-limited | Notifier queues per channel (about one message per second) and keys by event ID, so a retry never posts twice. Page the on-call through the paging tool. |
+| Tool gateway or policy engine unreachable | Fail closed. Deny the call. |
+| Approval expires or is rejected | The action is not run. The record notes it. The on-call can ask for a new proposal. |
+| Action fails or makes things worse | Verify detects no recovery, reopens (max 2) or escalates. Rollback is always part of the proposal. |
+| Anything unexpected | Escalate to the on-call with the record attached. |
+
+## Kill switch
+
+A single switch pauses all executors. It is a flag checked by the gateway and the Executor. Specialists can keep investigating read-only.
+
+## Loops and caps
+
+| Loop | Cap | Exit |
+|---|---|---|
+| Evidence rounds (critic asks for more) | 3 | Rank what exists and hand to a human with gaps listed |
+| Verify retries (still failing after an action) | 2 | Escalate to the on-call |
+| Specialist inner loop (query, read, decide) | About 6 tool calls or 2 minutes (assumed) | Must answer with what it has |
+| Repeated identical call (same tool and arguments twice in a row) | Blocked | Counted as a repeat |
+| Budgets per incident | Steps, tokens, minutes, dollars | Hand to the on-call |
+| No progress for 10 minutes (assumed) | Page again with the record attached | Human takes over |
+
+### Rules
+
+- The supervisor is the only router. Agents never call each other.
+- Stop early when the top cause has strong evidence and no credible rival.
+- Counters live in graph state, so a restart cannot reset a cap.
+- Hitting any cap hands the record to the on-call. **Escalation is the default exit.**
+- Caps and budgets are configuration, reviewed after real incidents.

@@ -1,0 +1,43 @@
+# 10. Assumptions and open questions
+
+## Assumptions made in this design
+
+Numbers and choices below were picked as reasonable starting points. They are not measured.
+
+| Item | Assumed value | Review after |
+|---|---|---|
+| Evidence rounds | 3 | First month of real incidents |
+| Verify retries | 2 | First month |
+| Specialist inner loop | About 6 tool calls or 2 minutes | Shadow mode |
+| Approval expiry | 15 minutes | On-call feedback |
+| Slack heartbeat | 10 minutes | On-call feedback |
+| No-progress re-page | 10 minutes | On-call feedback |
+| Semantic cache TTL | 30 minutes | Dedup review |
+| Incident record store | Postgres (or similar) | Platform decision |
+| Alert source | Alertmanager | Existing stack |
+| Slack as the human channel | Yes, with a paging tool in parallel | Team decision |
+| Checkpoint and cache store | Redis 8+ (or Stack), AOF plus replica | Capacity test |
+| LangGraph APIs | As described in docs/02 and 03 | Check against the installed version |
+
+## Open questions
+
+1. **Embedding model** for the semantic cache, and where it runs.
+2. **Vector index settings** and the similarity score limit (tune on past incidents).
+3. **Paging tool** (PagerDuty, Opsgenie or other) and how it links to the Slack channel.
+4. **Incident record database** and its retention.
+5. **Gateway choice**: agentgateway or Envoy AI Gateway, plus OPA or Cerbos. Test maturity and how the approval-token check is implemented.
+6. **Multi-cluster / multi-region**: one system or one per cluster? How is scope expressed?
+7. **Budgets**: dollar and token limits per incident, per severity.
+8. **Runbooks**: where they live, who owns them, how the critic matches them.
+9. **Model choice** per agent and the outage fallback.
+10. **Data handling**: what the OTel Collector redacts before agents ever see it.
+11. **Channel model**: channel per incident or a shared channel with threads.
+
+## Suggested rollout
+
+1. **Shadow mode.** Run on real alerts, post findings to a private channel, no actions. Compare with what humans concluded.
+2. **Assist mode.** Post to the incident channel. Humans decide everything.
+3. **Approved actions.** Enable the Executor for one low-risk step (for example restart in one namespace) behind approval.
+4. **Widen.** Add steps and namespaces as measured accuracy and trust allow.
+
+At each stage keep the kill switch, and review every escalation and every wrong finding.
