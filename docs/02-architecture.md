@@ -23,6 +23,7 @@ agentgateway sits in the middle as three deployments: edge for traffic coming in
 | Executor | Plain code plus narrow tools | Runs one pre-approved runbook step (rollback, scale, restart) in one namespace |
 | Verify | LLM agent service (A2A) plus metric checks | Checks whether the symptom recovered, reopens the incident if not |
 | Notifier | Plain code | Reads new events from the incident record and posts all Slack messages |
+| Approval endpoint | Plain code | Receives Slack button clicks, checks the signature, the on-call group and the expiry, and records the decision with a resume job. Details: [approval-endpoint/](approval-endpoint/README.md). |
 | agentgateway | agentgateway (Solo.io) plus a policy engine | Every interaction: HTTP in (edge), A2A between supervisor and agents and MCP to tools (internal), LLM calls and HTTP out (egress). Three deployments, one set of policies. Identity, role, scope and audit on each. Postgres, Redis and telemetry are reached directly over mutual TLS. |
 | Incident record | Postgres, append-only | The permanent history of the incident |
 | Run job table | Postgres table (`run_jobs`) | Hands each new incident from Intake to a graph worker. Written in the same transaction as "incident opened". |

@@ -149,7 +149,7 @@ Workers do not receive Slack requests. A paused graph holds no worker, so the on
 **Proposed** path:
 
 1. The on-call clicks Approve or Reject, adds a hint, or pauses the run in Slack.
-2. Slack calls the approval endpoint through the agentgateway edge deployment. The endpoint verifies the Slack signature, the on-call group and the action expiry ([doc 06](../06-slack-and-human-in-the-loop.md#approval-back-in)).
+2. Slack calls the approval endpoint through the agentgateway edge deployment. The endpoint verifies the Slack signature, the on-call group and the action expiry ([doc 06](../06-slack-and-human-in-the-loop.md#approval-back-in), [approval-endpoint/](../approval-endpoint/interactions.md)).
 3. In one Postgres transaction, the endpoint writes the human event ("approved", "rejected", "hint" or "paused") and, for approve, reject or hint, a `resume` job in `run_jobs`.
 4. A worker claims the `resume` job, loads the checkpoint and calls `Command(resume=...)` with the human event.
 5. On approve, the Executor runs the step with the approval token. On reject, the graph records it and hands to the on-call.

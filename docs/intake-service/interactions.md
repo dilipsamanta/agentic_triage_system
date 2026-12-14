@@ -158,7 +158,7 @@ Illustrative, not a final schema.
 3. **Finish.** When the run ends or pauses for approval, the worker marks the job `done`. Resuming after approval is a separate path ([doc 06](../06-slack-and-human-in-the-loop.md)). A `resume` job in this same table is one option, not decided yet.
 4. **Wake-up.** Workers poll about once a second. Optionally, Intake sends a Postgres `NOTIFY` after the commit so a waiting worker starts at once.
 
-The `run_jobs` table is work bookkeeping, not part of the incident record. Workers update job rows. The append-only incident record is still written only by Intake (first events) and the Supervisor.
+The `run_jobs` table is work bookkeeping, not part of the incident record. Workers update job rows. The append-only incident record is still written only by Intake (first events), the Supervisor (the graph's events) and the approval endpoint (human decisions), each with its own event types.
 
 **When it goes wrong**
 
