@@ -25,7 +25,7 @@ Numbers and choices below were picked as reasonable starting points. They are no
 2. **Vector index settings** and the similarity score limit (tune on past incidents).
 3. **Paging tool** (PagerDuty, Opsgenie or other) and how it links to the Slack channel.
 4. **Incident record database** and its retention.
-5. **Gateway choice**: agentgateway or Envoy AI Gateway, plus OPA or Cerbos. Test maturity and how the approval-token check is implemented.
+5. **Policy engine**: OPA or Cerbos alongside agentgateway (the gateway is decided). Test maturity and how the approval-token check is implemented.
 6. **Multi-cluster / multi-region**: one system or one per cluster? How is scope expressed?
 7. **Budgets**: dollar and token limits per incident, per severity.
 8. **Runbooks**: where they live, who owns them, how the critic matches them.

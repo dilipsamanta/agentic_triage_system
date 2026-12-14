@@ -46,23 +46,26 @@ The gateway is not the only layer.
 - **Short-lived, per-incident credentials** wherever the backend supports it.
 - **Tool output is data, never instructions.** Anything returned from a tool is untrusted input to the model.
 
-## Software options
+## Chosen gateway: agentgateway
 
-This space is moving quickly. Evaluate maturity before committing.
+The tool gateway is **agentgateway from Solo.io**: an open source MCP and agent gateway built on Envoy, Istio, Cilium and Gateway API foundations. It authenticates and authorizes MCP tool calls and keeps audit logs. It is hosted under a Linux Foundation project.
 
-| Option | Notes |
-|---|---|
-| agentgateway | Open source MCP and agent gateway built on Envoy, Istio, Cilium and Gateway API foundations. Authenticates and authorizes MCP tool calls, with audit logs. Hosted under a Linux Foundation project. |
-| Envoy AI Gateway | MCP support that aggregates MCP servers behind one endpoint. Access control with JWT scopes and claims and per-tool rules. A natural fit if you already run Envoy. |
-| OPA (Open Policy Agent) | Policy engine. Can read tool permissions from JWT claims. |
-| Cerbos | Policy engine that plugs into agentgateway over Envoy `ext_authz`. Can be set to fail closed so a gateway that cannot reach the policy engine denies. |
-| Docker MCP Gateway | Fine for local development. Runs as a local process with no inbound authentication, so it is not enough for production here. |
-| Custom thin service | Possible, but you rebuild identity, policy and audit. Use only for the parts nothing off-the-shelf covers. |
+## Other software
+
+This space is moving quickly. Check the maturity of each piece before relying on it.
+
+| Option | Role | Notes |
+|---|---|---|
+| OPA (Open Policy Agent) | Policy engine candidate | Can read tool permissions from JWT claims. |
+| Cerbos | Policy engine candidate | Plugs into agentgateway over Envoy `ext_authz`. Can be set to fail closed so a gateway that cannot reach the policy engine denies. |
+| Envoy AI Gateway | Gateway, not chosen | MCP support that aggregates MCP servers behind one endpoint. Access control with JWT scopes and claims and per-tool rules. |
+| Docker MCP Gateway | Local development only | Runs as a local process with no inbound authentication, so it is not enough for production here. |
+| Custom thin service | Not used for the gateway | You would rebuild identity, policy and audit. Use only for the approval check below. |
 
 ### Recommended split
 
-1. Off-the-shelf gateway for identity, per-agent tool allowlists, scoping and audit logs.
-2. A policy engine (OPA or Cerbos) for the rules.
+1. agentgateway for identity, per-agent tool allowlists, scoping and audit logs.
+2. A policy engine (OPA or Cerbos, not decided) for the rules.
 3. One small custom piece: verify that a write call carries a valid Human-gate approval for that exact action. This can live in the Executor service or as a custom policy, because no gateway knows your approval flow.
 
 ## References

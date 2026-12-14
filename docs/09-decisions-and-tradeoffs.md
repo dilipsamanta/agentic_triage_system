@@ -14,6 +14,7 @@ Short, ADR-style records. Each says what was chosen, why, and what it costs.
 | 8 | Human approval for every write | Rollback, scale and restart change production. | Slower recovery when the on-call is away. Escalation covers that. |
 | 9 | Capped loops, escalation as the default exit | Agents that loop burn money and time. | Some incidents hand over before an answer is found. |
 | 10 | Slack for human interaction, with a paging tool in parallel | Where the team already works. | Slack is not a pager. |
+| 11 | agentgateway from Solo.io as the tool gateway (Envoy AI Gateway not chosen) | Open source and built for MCP and agent traffic: it authenticates and authorizes each tool call and keeps audit logs. Built on Envoy and Gateway API foundations, so it fits a Kubernetes platform. Cerbos plugs into it over `ext_authz` and can fail closed. Hosted under a Linux Foundation project. | A young project in a fast-moving space, so maturity must be tested. A policy engine (OPA or Cerbos) is still to choose. The approval-token check stays custom. See [docs/04](04-tool-gateway-and-permissions.md). |
 
 ## Three challenges (interview-ready)
 

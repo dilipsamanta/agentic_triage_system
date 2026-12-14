@@ -1,0 +1,186 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1400 1150" width="1400" height="1150" role="img" aria-label="Agentic incident triage: overall architecture" font-family="Segoe UI, Helvetica, Arial, sans-serif">
+  <title>Agentic incident triage: overall architecture</title>
+  <defs>
+    <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#374151"/>
+    </marker>
+    <style>
+      .box { fill: #ffffff; stroke: #4b5563; stroke-width: 1.5; }
+      .prod { fill: #ffd9b8; stroke: #4b5563; stroke-width: 1.5; }
+      .state { fill: #cfe2ff; stroke: #4b5563; stroke-width: 1.5; }
+      .group { fill: #fafafa; stroke: #9ca3af; stroke-width: 1.2; stroke-dasharray: 6 4; }
+      .inner { fill: none; stroke: #9ca3af; stroke-width: 1.2; stroke-dasharray: 6 4; }
+      .flow { fill: none; stroke: #374151; stroke-width: 1.6; marker-end: url(#ah); }
+      .both { fill: none; stroke: #374151; stroke-width: 1.6; marker-start: url(#ah); marker-end: url(#ah); }
+      .bus { fill: none; stroke: #374151; stroke-width: 1.6; }
+      .loop { fill: none; stroke: #374151; stroke-width: 1.6; stroke-dasharray: 7 5; marker-end: url(#ah); }
+      .t { font-size: 15px; font-weight: 600; fill: #111827; text-anchor: middle; }
+      .s { font-size: 12px; fill: #4b5563; text-anchor: middle; }
+      .lbl { font-size: 12px; fill: #374151; }
+      .grp { font-size: 13px; font-weight: 600; fill: #4b5563; }
+    </style>
+  </defs>
+
+  <rect x="0" y="0" width="1400" height="1150" fill="#ffffff"/>
+
+  <!-- Title -->
+  <text x="20" y="36" font-size="22" font-weight="700" fill="#111827">Agentic incident triage: overall architecture</text>
+  <text x="20" y="62" font-size="13" fill="#4b5563">Agents only read. Every production change waits for the on-call's approval in Slack. Every tool call passes the tool gateway.</text>
+
+  <!-- Kubernetes platform -->
+  <rect class="group" x="20" y="88" width="1370" height="102" rx="12"/>
+  <text class="grp" x="34" y="108">Kubernetes platform (already in place)</text>
+  <rect class="box" x="50" y="120" width="200" height="50" rx="10"/>
+  <text class="t" x="150" y="150">App pods emit OTLP</text>
+  <rect class="box" x="320" y="120" width="220" height="50" rx="10"/>
+  <text class="t" x="430" y="150">OTel Collector</text>
+  <rect class="box" x="610" y="120" width="330" height="50" rx="10"/>
+  <text class="t" x="775" y="141">Telemetry stores</text>
+  <text class="s" x="775" y="159">metrics, traces, logs</text>
+  <rect class="box" x="1070" y="120" width="310" height="50" rx="10"/>
+  <text class="t" x="1225" y="141">Alertmanager</text>
+  <text class="s" x="1225" y="159">SLO burn and error rules</text>
+  <path class="flow" d="M250,145 H320"/>
+  <path class="flow" d="M540,145 H610"/>
+  <path class="flow" d="M940,145 H1070"/>
+
+  <!-- Intake and semantic cache -->
+  <path class="flow" d="M1225,170 V250"/>
+  <text class="lbl" x="1235" y="222">alert webhook</text>
+  <rect class="box" x="1070" y="250" width="310" height="64" rx="10"/>
+  <text class="t" x="1225" y="276">Intake · plain code</text>
+  <text class="s" x="1225" y="296">verify, dedupe, create incident ID</text>
+  <rect class="box" x="730" y="250" width="280" height="64" rx="10"/>
+  <text class="t" x="870" y="276">Redis semantic cache</text>
+  <text class="s" x="870" y="296">finds similar open incidents</text>
+  <path class="both" d="M1010,282 H1070"/>
+
+  <!-- LangGraph graph container -->
+  <rect class="group" x="20" y="340" width="1010" height="510" rx="12"/>
+  <text class="grp" x="34" y="842">LangGraph graph · runs on stateless graph workers</text>
+
+  <!-- Intake starts the graph -->
+  <path class="flow" d="M1100,314 V375 H230 V400"/>
+  <text class="lbl" x="560" y="369">starts the graph run (thread_id = incident ID)</text>
+
+  <!-- Supervisor -->
+  <rect class="box" x="90" y="400" width="280" height="64" rx="10"/>
+  <text class="t" x="230" y="426">Supervisor</text>
+  <text class="s" x="230" y="446">routes work, enforces budgets</text>
+
+  <!-- Fan out -->
+  <path class="bus" d="M230,464 V487"/>
+  <path class="bus" d="M173,487 H917"/>
+  <path class="flow" d="M173,487 V510"/>
+  <path class="flow" d="M359,487 V510"/>
+  <path class="flow" d="M545,487 V510"/>
+  <path class="flow" d="M731,487 V510"/>
+  <path class="flow" d="M917,487 V510"/>
+
+  <!-- Specialists -->
+  <rect class="inner" x="80" y="498" width="930" height="80" rx="10"/>
+  <rect class="box" x="90" y="510" width="166" height="56" rx="10"/>
+  <text class="t" x="173" y="534">Traces agent</text>
+  <text class="s" x="173" y="552">read-only</text>
+  <rect class="box" x="276" y="510" width="166" height="56" rx="10"/>
+  <text class="t" x="359" y="534">Metrics agent</text>
+  <text class="s" x="359" y="552">read-only</text>
+  <rect class="box" x="462" y="510" width="166" height="56" rx="10"/>
+  <text class="t" x="545" y="534">Logs agent</text>
+  <text class="s" x="545" y="552">read-only</text>
+  <rect class="box" x="648" y="510" width="166" height="56" rx="10"/>
+  <text class="t" x="731" y="534">Kubernetes agent</text>
+  <text class="s" x="731" y="552">read-only</text>
+  <rect class="box" x="834" y="510" width="166" height="56" rx="10"/>
+  <text class="t" x="917" y="534">Change agent</text>
+  <text class="s" x="917" y="552">read-only</text>
+
+  <!-- Fan in to critic -->
+  <path class="bus" d="M173,566 V590"/>
+  <path class="bus" d="M359,566 V590"/>
+  <path class="bus" d="M545,566 V590"/>
+  <path class="bus" d="M731,566 V590"/>
+  <path class="bus" d="M917,566 V590"/>
+  <path class="bus" d="M173,590 H917"/>
+  <path class="flow" d="M545,590 V620"/>
+
+  <!-- Critic -->
+  <rect class="box" x="395" y="620" width="300" height="60" rx="10"/>
+  <text class="t" x="545" y="645">Critic · no tools</text>
+  <text class="s" x="545" y="664">checks evidence, ranks causes</text>
+
+  <!-- Critic loop back to supervisor -->
+  <path class="loop" d="M395,650 H62 V448 H90"/>
+  <text class="lbl" x="72" y="643">gaps: ask again (max 3)</text>
+
+  <!-- Critic to human gate -->
+  <path class="flow" d="M545,680 V705 H220 V730"/>
+
+  <!-- Human gate, Executor, Verify -->
+  <rect class="prod" x="90" y="730" width="260" height="64" rx="10"/>
+  <text class="t" x="220" y="756">Human gate</text>
+  <text class="s" x="220" y="776">interrupt(): on-call approves</text>
+  <rect class="prod" x="410" y="730" width="260" height="64" rx="10"/>
+  <text class="t" x="540" y="756">Executor</text>
+  <text class="s" x="540" y="776">one runbook step, one namespace</text>
+  <rect class="box" x="730" y="730" width="260" height="64" rx="10"/>
+  <text class="t" x="860" y="756">Verify</text>
+  <text class="s" x="860" y="776">did metrics recover?</text>
+  <path class="flow" d="M350,762 H410"/>
+  <path class="flow" d="M670,762 H730"/>
+
+  <!-- Verify loop back to supervisor -->
+  <path class="loop" d="M860,794 V820 H40 V416 H90"/>
+  <text class="lbl" x="450" y="814">still failing: reopen (max 2)</text>
+
+  <!-- Tool gateway and backends -->
+  <rect class="box" x="1070" y="480" width="310" height="80" rx="10"/>
+  <text class="t" x="1225" y="506">Tool gateway · agentgateway</text>
+  <text class="s" x="1225" y="526">identity, role, scope, audit</text>
+  <text class="s" x="1225" y="544">from Solo.io, plus a policy engine</text>
+  <path class="flow" d="M1010,525 H1070"/>
+  <path class="flow" d="M600,730 V712 H1045 V552 H1070"/>
+  <text class="lbl" x="760" y="706">approved step + approval token</text>
+  <path class="flow" d="M1225,560 V620"/>
+  <rect class="box" x="1070" y="620" width="310" height="80" rx="10"/>
+  <text class="t" x="1225" y="646">Tool backends</text>
+  <text class="s" x="1225" y="666">telemetry stores, Kubernetes API,</text>
+  <text class="s" x="1225" y="684">deploy history, runbook steps</text>
+
+  <!-- Checkpointer -->
+  <rect class="box" x="1070" y="740" width="310" height="64" rx="10"/>
+  <text class="t" x="1225" y="766">Checkpointer · Redis</text>
+  <text class="s" x="1225" y="786">graph save file, keyed by incident ID</text>
+  <path class="both" d="M1030,772 H1070"/>
+
+  <!-- Incident record -->
+  <path class="flow" d="M600,850 V890"/>
+  <text class="lbl" x="610" y="876">Supervisor appends events (only writer)</text>
+  <rect class="state" x="200" y="890" width="1180" height="56" rx="10"/>
+  <text class="t" x="790" y="914">Incident record</text>
+  <text class="s" x="790" y="933">append-only event log in a durable database: the single source of truth</text>
+
+  <!-- Notifier and Slack -->
+  <path class="flow" d="M560,946 V990"/>
+  <text class="lbl" x="570" y="972">new events</text>
+  <rect class="box" x="420" y="990" width="280" height="64" rx="10"/>
+  <text class="t" x="560" y="1016">Notifier · plain code</text>
+  <text class="s" x="560" y="1036">posts every Slack message</text>
+  <path class="flow" d="M420,1022 H360"/>
+  <rect class="box" x="60" y="990" width="300" height="64" rx="10"/>
+  <text class="t" x="210" y="1016">Slack</text>
+  <text class="s" x="210" y="1036">incident channel, approval card</text>
+  <path class="both" d="M150,794 V990"/>
+  <text class="lbl" x="160" y="876">approve / reject</text>
+
+  <!-- Legend -->
+  <rect class="prod" x="20" y="1092" width="22" height="16" rx="3"/>
+  <text class="lbl" x="50" y="1105">can change production</text>
+  <rect class="state" x="210" y="1092" width="22" height="16" rx="3"/>
+  <text class="lbl" x="240" y="1105">shared state</text>
+  <path class="loop" d="M350,1100 H400"/>
+  <text class="lbl" x="410" y="1105">capped loop</text>
+  <rect class="group" x="510" y="1092" width="22" height="16" rx="3"/>
+  <text class="lbl" x="540" y="1105">grouping</text>
+  <text class="lbl" x="20" y="1135" fill="#6b7280">Loop caps and budgets: docs/05-failure-handling-and-loops.md. Approval flow: docs/06-slack-and-human-in-the-loop.md.</text>
+</svg>

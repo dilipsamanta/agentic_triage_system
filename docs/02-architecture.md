@@ -1,5 +1,11 @@
 # 2. Architecture
 
+## Overall diagram
+
+![Agentic incident triage: overall architecture](../images/architecture.svg)
+
+Peach boxes can change production. The blue bar is the incident record. Dashed arrows are capped loops. The full design whiteboard is in [high-level-diagram.md](high-level-diagram.md).
+
 ## Components
 
 | Component | Type | Responsibility |
@@ -17,7 +23,7 @@
 | Executor | Plain code plus narrow tools | Runs one pre-approved runbook step (rollback, scale, restart) in one namespace |
 | Verify | LLM plus metrics checks | Checks whether the symptom recovered, reopens the incident if not |
 | Notifier | Plain code | Reads new events from the incident record and posts all Slack messages |
-| Tool gateway | Off-the-shelf MCP gateway plus policy engine | Identity, role, scope and audit for every tool call |
+| Tool gateway | agentgateway (Solo.io) plus a policy engine | Identity, role, scope and audit for every tool call |
 | Incident record | Durable store, append-only | The permanent history of the incident |
 | Checkpointer | Redis | The graph's internal save file, used to resume after a crash or an approval pause |
 
