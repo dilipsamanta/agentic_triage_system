@@ -13,7 +13,9 @@ Numbers and choices below were picked as reasonable starting points. They are no
 | Slack heartbeat | 10 minutes | On-call feedback |
 | No-progress re-page | 10 minutes | On-call feedback |
 | Semantic cache TTL | 30 minutes | Dedup review |
-| Incident record store | Postgres (or similar) | Platform decision |
+| Incident record store | Postgres (decided, also holds the run job table) | Platform decision |
+| Run job lease | 2 minutes, extended while the graph runs | Shadow mode |
+| Run job attempts before marked dead | 3 | Shadow mode |
 | Alert source | Alertmanager | Existing stack |
 | Slack as the human channel | Yes, with a paging tool in parallel | Team decision |
 | Checkpoint and cache store | Redis 8+ (or Stack), AOF plus replica | Capacity test |
@@ -24,7 +26,7 @@ Numbers and choices below were picked as reasonable starting points. They are no
 1. **Embedding model** for the semantic cache, and where it runs.
 2. **Vector index settings** and the similarity score limit (tune on past incidents).
 3. **Paging tool** (PagerDuty, Opsgenie or other) and how it links to the Slack channel.
-4. **Incident record database** and its retention.
+4. **Incident record retention** in Postgres, and cleanup of finished rows in the `run_jobs` table.
 5. **Policy engine**: OPA or Cerbos alongside agentgateway (the gateway is decided). Test maturity and how the approval-token check is implemented.
 6. **Multi-cluster / multi-region**: one system or one per cluster? How is scope expressed?
 7. **Budgets**: dollar and token limits per incident, per severity.

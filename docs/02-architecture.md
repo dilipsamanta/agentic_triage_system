@@ -24,13 +24,14 @@ Peach boxes can change production. The blue bar is the incident record. Dashed a
 | Verify | LLM plus metrics checks | Checks whether the symptom recovered, reopens the incident if not |
 | Notifier | Plain code | Reads new events from the incident record and posts all Slack messages |
 | Tool gateway | agentgateway (Solo.io) plus a policy engine | Identity, role, scope and audit for every tool call |
-| Incident record | Durable store, append-only | The permanent history of the incident |
+| Incident record | Postgres, append-only | The permanent history of the incident |
+| Run job table | Postgres table (`run_jobs`) | Hands each new incident from Intake to a graph worker. Written in the same transaction as "incident opened". |
 | Checkpointer | Redis | The graph's internal save file, used to resume after a crash or an approval pause |
 
 ## End-to-end flow
 
 1. **Platform emits signals.** App pods emit OTLP. The OTel Collector batches, samples and redacts, then writes to the telemetry stores. Alert rules (SLO burn, error rules) fire through Alertmanager.
-2. **Intake.** Alertmanager calls the Intake webhook. Intake verifies it, normalises the payload, checks the Redis semantic cache for a similar open incident, and either attaches the alert or creates a new incident ID. It writes an "incident opened" event and starts the graph with the incident ID as the `thread_id`.
+2. **Intake.** Alertmanager calls the Intake webhook. Intake verifies it, normalises the payload, checks the Redis semantic cache for a similar open incident, and either attaches the alert or creates a new incident ID. In one transaction it writes an "incident opened" event and a start-run job. A graph worker claims the job and starts the graph with the incident ID as the `thread_id`.
 3. **Supervisor plans.** It reads a snapshot of the record and fans out to the five specialists in parallel.
 4. **Specialists investigate.** Each is a small bounded loop: choose a query, read the result, decide. All tool calls go through the tool gateway. Each returns a typed finding, never raw data.
 5. **Supervisor commits.** It validates the findings and appends them to the incident record. A reducer merges parallel results under separate keys.
@@ -112,9 +113,9 @@ Keeping the edges deterministic means a confused or manipulated agent cannot ski
 
 | Piece | Suggested shape |
 |---|---|
-| Intake | Small Deployment behind a Service. Replies fast and hands work to a queue or worker. |
-| Graph workers | Separate Deployment. Stateless, can be killed at any time because state is in Redis. |
+| Intake | Small Deployment behind a Service. Replies fast and hands work to the graph workers through the Postgres job table. |
+| Graph workers | Separate Deployment. Claim start-run jobs from Postgres. Stateless, can be killed at any time because state is in Redis. |
 | Notifier | Small Deployment (or a worker in the same service) subscribed to the incident record. |
 | Tool gateway | Deployment in front of all tool backends. Agents can only reach the gateway (network policy). |
 | Redis | Managed or in-cluster with persistence on, plus a replica. Holds checkpoints and the semantic cache. |
-| Incident record | Durable database, outside Redis. |
+| Incident record | Postgres, outside Redis. Also holds the `run_jobs` table. |

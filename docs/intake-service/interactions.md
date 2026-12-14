@@ -12,8 +12,7 @@ sequenceDiagram
   participant IN as Intake
   participant EM as Embedding model
   participant SC as Redis semantic cache
-  participant DB as Incident record DB
-  participant Q as Run queue
+  participant DB as Postgres
   participant GW as Graph workers
 
   AM->>IN: POST webhook (alert group)
@@ -26,15 +25,16 @@ sequenceDiagram
     IN->>DB: append "alert attached" (with score)
   else no match
     SC-->>IN: no match
-    IN->>DB: create incident (unique key) and "incident opened"
+    IN->>DB: one transaction: create incident (unique key), "incident opened", start-run job
     IN->>SC: store vector for this incident (TTL)
-    IN->>Q: start run (incident ID)
-    Q->>GW: run graph, thread_id = incident ID
   end
   IN-->>AM: 2xx
+  Note over GW,DB: independently, a moment later
+  GW->>DB: claim next job (FOR UPDATE SKIP LOCKED)
+  GW->>GW: run graph, thread_id = incident ID
 ```
 
-Intake replies only after the event is safely in the database. A repeat alert attaches to the open incident and does not start a second run.
+Intake replies only after the transaction commits. A repeat alert attaches to the open incident and does not start a second run.
 
 ## 1. Alertmanager
 
@@ -96,34 +96,62 @@ Example of the parts Intake uses (values are made up):
 
 - Redis down: Intake falls back to the database unique key ([doc 05](../05-failure-handling-and-loops.md)). Duplicates worded differently can slip through and open a second incident, which a human can merge.
 
-## 4. Incident record database
+## 4. Incident record database (Postgres)
 
 | | |
 |---|---|
 | Direction | Outbound, read and write. |
 | Reads | Whether an open incident exists for the grouping key. |
-| Writes | A new incident with its ID (a ULID or UUID), then the first event: "incident opened", or "alert attached" with the similarity score and matched incident. |
+| Writes | A new incident with its ID (a ULID or UUID), then the first event: "incident opened", or "alert attached" with the similarity score and matched incident. For a new incident, the same transaction also inserts a start-run job into `run_jobs` (see section 5). |
 | Safety net | A unique key on the open-incident grouping key. If two webhooks race, the second create fails and that alert attaches to the existing incident. |
 
 Intake writes only these first events. After that, the Supervisor is the only writer to the record.
 
 **When it goes wrong**
 
-- Database down: Intake cannot store the alert, so it returns 5xx and Alertmanager retries. It never starts a run for an incident that is not recorded.
+- Postgres down: Intake cannot store the alert, so it returns 5xx and Alertmanager retries. Because the incident and its start-run job are written together, there is never an incident without a job, or a job without an incident.
 
-## 5. Run queue and graph workers
+## 5. Graph workers, through the Postgres job table
+
+Intake does not call the graph workers. It leaves a start-run job in a `run_jobs` table in the same Postgres database, and a worker claims it.
 
 | | |
 |---|---|
-| Direction | Outbound. Intake puts a "start run" message on a queue. The graph workers take it. |
-| What is sent | Only the incident ID and a pointer to the alert. The graph uses the incident ID as its `thread_id`. |
-| Why a queue | A graph run can take minutes. Alertmanager should get a fast reply, and workers can restart without losing work. |
+| Direction | Indirect. Intake inserts a job. Graph workers claim it. |
+| What is in a job | The incident ID and a pointer to the alert. The graph uses the incident ID as its `thread_id`. |
 | When | Only for a new incident. An attached alert is added to the record, and the running graph sees it in its next snapshot. |
+| Why a table, not a broker | The job is written in the same transaction as "incident opened", so a crash can never leave an incident with no run. There is no relay and no extra system to run. Volume is a few jobs a minute, which Postgres handles easily. |
+
+### Table sketch
+
+Illustrative, not a final schema.
+
+| Column | Purpose |
+|---|---|
+| `id` | Job ID |
+| `incident_id` | The incident to triage. Unique, so a retried webhook cannot create a second job. |
+| `status` | `queued`, `running`, `done`, `failed` or `dead` |
+| `attempts` | How many times a worker has claimed it |
+| `available_at` | Earliest time a worker may claim it (used for retry backoff) |
+| `locked_by`, `locked_until` | Which worker holds it, and until when (the lease) |
+| `last_error` | Why the last attempt failed |
+| `created_at`, `updated_at` | Timing |
+
+### How workers use it
+
+1. **Claim.** A worker takes the oldest `queued` job whose `available_at` has passed, using `SELECT ... FOR UPDATE SKIP LOCKED`. Two workers never get the same job, and neither blocks the other.
+2. **Lease.** The worker sets `status = running` and `locked_until` a short time ahead (assumed 2 minutes). It extends the lease while the graph runs.
+3. **Finish.** When the run ends or pauses for approval, the worker marks the job `done`. Resuming after approval is a separate path ([doc 06](../06-slack-and-human-in-the-loop.md)). A `resume` job in this same table is one option, not decided yet.
+4. **Wake-up.** Workers poll about once a second. Optionally, Intake sends a Postgres `NOTIFY` after the commit so a waiting worker starts at once.
+
+The `run_jobs` table is work bookkeeping, not part of the incident record. Workers update job rows. The append-only incident record is still written only by Intake (first events) and the Supervisor.
 
 **When it goes wrong**
 
-- **Proposed:** write a "run requested" event in the same database transaction as "incident opened", and have a small relay publish it to the queue (the outbox pattern). If Intake crashes between the database and the queue, the relay still starts the run. A run that never starts would otherwise be silent.
-- Queue technology is an open question (see the [README](README.md#open-questions)).
+- **Worker dies mid-run.** Its lease expires and another worker claims the job. The graph resumes from the last Redis checkpoint for that `thread_id`, so no work is repeated.
+- **Run keeps failing.** Each failure sets `available_at` later (backoff). After the attempt limit (assumed 3), the job is marked `dead` and the on-call is paged with the record attached.
+- **Redis down.** Workers cannot load or save checkpoints, so jobs wait as `queued` in Postgres. Nothing is lost. If Redis stays down, the on-call is paged ([doc 05](../05-failure-handling-and-loops.md)).
+- **Job sits queued too long.** A "queued for more than N minutes" alert shows that no worker is taking jobs.
 
 ## 6. Notifier and Slack (indirect)
 
@@ -137,7 +165,7 @@ This keeps Intake fast and means one Slack outage cannot block alert intake.
 |---|---|
 | Deployment and Service | Small Deployment behind a Service. More than one replica is safe because the database unique key handles races. |
 | Secret | Holds the webhook shared secret (or mTLS certificates). |
-| Network policy | **Proposed:** allow ingress only from Alertmanager, and egress only to the embedding model, Redis, the database, the queue and the OTel Collector. |
+| Network policy | **Proposed:** allow ingress only from Alertmanager, and egress only to the embedding model, Redis, Postgres and the OTel Collector. |
 
 ## 8. OTel Collector (Intake's own telemetry)
 
@@ -149,6 +177,6 @@ Intake runs on the same platform it protects, so it emits its own OTLP metrics, 
 - Similarity scores of attached alerts, to tune the score limit.
 - How often each fallback is used: embedding skipped, Redis down, unique-key conflict.
 - Webhook latency and error rate.
-- Runs requested but not started after a time limit.
+- Start-run jobs still `queued` after a time limit, and jobs marked `dead`.
 
 If Intake itself is down, its alerts must reach a human through the existing paging path, not through this system.

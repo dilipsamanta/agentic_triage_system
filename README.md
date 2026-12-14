@@ -76,7 +76,8 @@ Dashed arrows are capped loops. The full whiteboard, with its colour legend, is 
 | Duplicate detection | Redis semantic cache | Chosen in discussion; embedding model not chosen yet |
 | Human interface | Slack | Given |
 | Tool gateway | agentgateway (Solo.io) plus a policy engine | Gateway chosen; policy engine (OPA or Cerbos) not decided |
-| Incident record store | Durable database (for example Postgres) | Assumption |
+| Incident record store | Postgres | Chosen |
+| Run queue | Postgres job table (`run_jobs`) | Chosen; written in the same transaction as "incident opened" |
 | Paging | Existing paging tool in parallel with Slack | Assumption |
 
 See [docs/10-assumptions-and-open-questions.md](docs/10-assumptions-and-open-questions.md) for every number and tool that is still an assumption.

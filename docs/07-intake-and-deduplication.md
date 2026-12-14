@@ -11,7 +11,7 @@ Intake is a small, ordinary web service. It is the webhook endpoint that Alertma
 3. Group and deduplicate (see below).
 4. Create or find the incident and write the first event ("incident opened" or "alert attached").
 5. Start the graph run for that incident.
-6. Reply quickly. Hand the real work to a queue or worker, because the graph can run for minutes and Alertmanager retries slow webhooks.
+6. Reply quickly. Hand the real work to the graph workers through a start-run job in the Postgres `run_jobs` table, written in the same transaction as the first event, because the graph can run for minutes and Alertmanager retries slow webhooks.
 
 ## The alert is only a pointer
 

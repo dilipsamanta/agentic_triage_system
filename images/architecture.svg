@@ -61,7 +61,7 @@
 
   <!-- Intake starts the graph -->
   <path class="flow" d="M1100,314 V375 H230 V400"/>
-  <text class="lbl" x="560" y="369">starts the graph run (thread_id = incident ID)</text>
+  <text class="lbl" x="470" y="369">start-run job in Postgres, claimed by a graph worker (thread_id = incident ID)</text>
 
   <!-- Supervisor -->
   <rect class="box" x="90" y="400" width="280" height="64" rx="10"/>
@@ -158,7 +158,7 @@
   <text class="lbl" x="610" y="876">Supervisor appends events (only writer)</text>
   <rect class="state" x="200" y="890" width="1180" height="56" rx="10"/>
   <text class="t" x="790" y="914">Incident record</text>
-  <text class="s" x="790" y="933">append-only event log in a durable database: the single source of truth</text>
+  <text class="s" x="790" y="933">append-only event log in Postgres: the single source of truth</text>
 
   <!-- Notifier and Slack -->
   <path class="flow" d="M560,946 V990"/>

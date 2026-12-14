@@ -7,7 +7,7 @@ Two different things hold state. They are easy to confuse.
 | What it is | Permanent, append-only history of the incident | The graph's internal save file |
 | Purpose | Audit, notifications, postmortem, agent snapshots | Resume after a crash or an approval pause |
 | Written by | The supervisor only, after validating agent output | LangGraph, after every step |
-| Stored in | A durable database (assumed Postgres or similar) | Redis, keyed by incident ID |
+| Stored in | Postgres | Redis, keyed by incident ID |
 | Lifetime | Kept | Expires with a TTL after the incident closes |
 | Read by | Agents (snapshot), Notifier, humans | LangGraph only |
 
