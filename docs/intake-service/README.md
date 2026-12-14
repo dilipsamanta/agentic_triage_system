@@ -13,7 +13,7 @@ Its responsibilities, the incident ID and duplicate detection are described in [
 ```mermaid
 flowchart LR
   AM["Alertmanager"] -->|"1. alert webhook (shared secret or mTLS)"| IN["Intake service"]
-  IN -->|"2. embed alert text"| EMB["Embedding model"]
+  IN -->|"2. embed alert text"| EMB["OpenAI text-embedding-3-small"]
   IN <-->|"3. similar open incidents?"| SC[("Redis semantic cache")]
   IN -->|"4. one transaction: incident, first event, start-run job"| DB[("Postgres: incident record and run_jobs table")]
   GW["Graph workers (LangGraph)"] -->|"5. claim start-run job"| DB
@@ -29,7 +29,7 @@ Solid arrows are calls between components. Dotted arrows are indirect: Intake ne
 | # | Component | Direction | Why Intake needs it | Detail |
 |---|---|---|---|---|
 | 1 | Alertmanager | Inbound | The only source of alerts | [Alertmanager](interactions.md#1-alertmanager) |
-| 2 | Embedding model | Outbound | Turns alert text into a vector for similarity search | [Embedding model](interactions.md#2-embedding-model) |
+| 2 | Embedding model: OpenAI `text-embedding-3-small` | Outbound, external API | Turns alert text into a vector for similarity search | [Embedding model](interactions.md#2-embedding-model) |
 | 3 | Redis semantic cache | Outbound, read and write | Finds an open incident that the alert repeats | [Redis semantic cache](interactions.md#3-redis-semantic-cache) |
 | 4 | Incident record database (Postgres) | Outbound, read and write | Creates or finds the incident, writes the first event and, for a new incident, a start-run job, all in one transaction. Its unique key is the safety net against duplicates. | [Incident record database](interactions.md#4-incident-record-database-postgres) |
 | 5 | Graph workers | Indirect, through the `run_jobs` table | Workers claim the start-run job, so Alertmanager never waits for a graph run | [Graph workers](interactions.md#5-graph-workers-through-the-postgres-job-table) |
@@ -51,5 +51,5 @@ These boundaries are deliberate. They keep Intake small and keep it from becomin
 
 1. **Resolved alerts.** Alertmanager also sends "resolved" notifications. Should Intake record them as events on the open incident, and should a resolve stop or shorten a run in progress?
 2. **Job lease and retry limits.** How long a worker may hold a job before another can take it over, and how many attempts before a job is marked dead. Starting values are in [interactions.md](interactions.md#5-graph-workers-through-the-postgres-job-table).
-3. **Embedding model.** Which model, and whether it runs in the cluster or as an external API (already listed in [doc 10](../10-assumptions-and-open-questions.md)).
+3. **Alert text sent to OpenAI.** Confirm that alert labels and annotations never carry secrets or customer data, since they leave the cluster for embedding.
 4. **Alert sources other than Alertmanager.** None are planned. If more are added, each needs its own verification and normalisation.

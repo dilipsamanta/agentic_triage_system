@@ -53,7 +53,7 @@ A database **unique key** on the open-incident grouping key backs up the cache. 
 
 - The semantic cache needs Redis with vector search (for example through RedisVL), so Redis 8 or later or Redis Stack.
 - Use a separate database or key prefix from checkpoints.
-- The embedding model is not chosen yet (see open questions).
+- The embedding model is OpenAI `text-embedding-3-small` (1536 dimensions). Tune the score limit on alerts embedded with this model. Why it was chosen, and what happens when OpenAI is down: [intake-service/interactions.md](intake-service/interactions.md#2-embedding-model).
 
 ## Interactions with other components
 

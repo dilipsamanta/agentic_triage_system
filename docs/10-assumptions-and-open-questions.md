@@ -13,6 +13,7 @@ Numbers and choices below were picked as reasonable starting points. They are no
 | Slack heartbeat | 10 minutes | On-call feedback |
 | No-progress re-page | 10 minutes | On-call feedback |
 | Semantic cache TTL | 30 minutes | Dedup review |
+| Embedding model | OpenAI `text-embedding-3-small`, 1536 dimensions (decided) | Dedup review: compare with `text-embedding-3-large` only if merges are wrong |
 | Incident record store | Postgres (decided, also holds the run job table) | Platform decision |
 | Run job lease | 2 minutes, extended while the graph runs | Shadow mode |
 | Run job attempts before marked dead | 3 | Shadow mode |
@@ -23,7 +24,7 @@ Numbers and choices below were picked as reasonable starting points. They are no
 
 ## Open questions
 
-1. **Embedding model** for the semantic cache, and where it runs.
+1. **Alert text sent to OpenAI** for embedding: confirm labels and annotations never carry secrets or customer data. (The model is decided: `text-embedding-3-small`.)
 2. **Vector index settings** and the similarity score limit (tune on past incidents).
 3. **Paging tool** (PagerDuty, Opsgenie or other) and how it links to the Slack channel.
 4. **Incident record retention** in Postgres, and cleanup of finished rows in the `run_jobs` table.

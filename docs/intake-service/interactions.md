@@ -10,7 +10,7 @@ For what Intake decides (dedupe rules, incident ID, guards against wrong merges)
 sequenceDiagram
   participant AM as Alertmanager
   participant IN as Intake
-  participant EM as Embedding model
+  participant EM as OpenAI embeddings
   participant SC as Redis semantic cache
   participant DB as Postgres
   participant GW as Graph workers
@@ -74,14 +74,28 @@ Example of the parts Intake uses (values are made up):
 
 | | |
 |---|---|
-| Direction | Outbound, request and response. |
+| Model | OpenAI `text-embedding-3-small`, default 1536 dimensions. |
+| Direction | Outbound HTTPS call to the OpenAI embeddings API, request and response. |
 | What is sent | Short alert text: alert name, summary and key labels. No logs or telemetry. |
-| What comes back | One vector. |
-| Model | Not chosen yet ([open questions](../10-assumptions-and-open-questions.md)). |
+| What comes back | One vector of 1536 numbers. |
+| Credentials | OpenAI API key in a Kubernetes Secret (see section 7). |
+
+**Why this model**
+
+- Alert text is short and structured, and Intake only compares against open incidents of the same service, so the small model is precise enough.
+- It is on the webhook path, so the faster, cheaper call matters more than the last bit of quality.
+- Cache entries live about 30 minutes, so only a few hundred vectors exist at once. Shortening the vectors is not needed.
+- Switch to `text-embedding-3-large` only if tests on past incidents show wrong merges or missed repeats that a stricter score limit cannot fix.
+
+**Rules that follow from the choice**
+
+- **Pin the model name in config.** Vectors from different models cannot be compared. To change models, let the cache expire (about 30 minutes) while Intake falls back to the exact key.
+- **Tune the score limit on this model.** The similarity limit in [doc 07](../07-intake-and-deduplication.md) is set on past alerts embedded with `text-embedding-3-small`. A limit tuned on another model does not carry over.
+- **Data leaves the cluster.** Alert text is sent to OpenAI, so labels and annotations must not carry secrets or customer data (see the [README](README.md#open-questions)).
 
 **When it goes wrong**
 
-- **Proposed:** a short timeout. If the model is slow or down, skip the semantic match and rely on the exact grouping key and the database unique key. Record that the fallback was used in the event.
+- **Proposed:** a short timeout. If OpenAI is slow, down or rate-limiting, skip the semantic match and rely on the exact grouping key and the database unique key. Record that the fallback was used in the event.
 
 ## 3. Redis semantic cache
 
@@ -164,8 +178,8 @@ This keeps Intake fast and means one Slack outage cannot block alert intake.
 | Piece | Use |
 |---|---|
 | Deployment and Service | Small Deployment behind a Service. More than one replica is safe because the database unique key handles races. |
-| Secret | Holds the webhook shared secret (or mTLS certificates). |
-| Network policy | **Proposed:** allow ingress only from Alertmanager, and egress only to the embedding model, Redis, Postgres and the OTel Collector. |
+| Secret | Holds the webhook shared secret (or mTLS certificates) and the OpenAI API key. |
+| Network policy | **Proposed:** allow ingress only from Alertmanager, and egress only to the OpenAI API, Redis, Postgres and the OTel Collector. |
 
 ## 8. OTel Collector (Intake's own telemetry)
 
