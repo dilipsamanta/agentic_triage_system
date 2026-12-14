@@ -14,7 +14,7 @@ Agents think, humans own writes. A supervisor routes each incident to five read-
 | # | Document | What it covers |
 |---|---|---|
 | 1 | [docs/01-overview-and-goals.md](docs/01-overview-and-goals.md) | Problem, goals, non-goals, design principles |
-| 2 | [docs/02-architecture.md](docs/02-architecture.md) | Components, end-to-end flow, LangGraph mapping, diagram |
+| 2 | [docs/02-architecture.md](docs/02-architecture.md) | Components, end-to-end flow, LangGraph mapping and code sketch, LLM vs plain code, where each piece runs |
 | 3 | [docs/03-state-and-checkpointing.md](docs/03-state-and-checkpointing.md) | Incident record, reducers, Redis checkpointer, crash and approval flows |
 | 4 | [docs/04-tool-gateway-and-permissions.md](docs/04-tool-gateway-and-permissions.md) | Tool gateway, permission matrix, software options |
 | 5 | [docs/05-failure-handling-and-loops.md](docs/05-failure-handling-and-loops.md) | Failure modes, budgets, loop caps, kill switch |
