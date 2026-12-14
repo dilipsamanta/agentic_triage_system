@@ -2,9 +2,9 @@
 
 The whiteboard "Incident triage: a multi-agent system", exported as an SVG and shown below. It includes every section of the board: the Kubernetes and OpenTelemetry platform, the triage flow, the four design concerns (state, tool permissions, failure, loops), Redis checkpointing, how the on-call stays in the loop, how it reaches Slack, and the crash-looping pod example.
 
-![Incident triage: a multi-agent system](whiteboard.svg)
+![Incident triage: a multi-agent system](images/whiteboard.svg)
 
-If your viewer does not render SVG, use the PNG copy: [whiteboard.png](whiteboard.png). The SVG itself is [whiteboard.svg](whiteboard.svg) (it scales without losing detail and can be opened in a browser).
+If your viewer does not render SVG, use the PNG copy: [whiteboard.png](images/whiteboard.png). The SVG itself is [whiteboard.svg](images/whiteboard.svg) (it scales without losing detail and can be opened in a browser).
 
 ## How to read it
 
