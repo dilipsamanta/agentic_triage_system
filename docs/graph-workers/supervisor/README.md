@@ -44,6 +44,11 @@ flowchart LR
 | 8 | Verify, through internal | Outbound A2A, after a delay | Judge recovery, then close, reopen or escalate | [Verify](interactions.md#8-verify-through-agentgateway-internal) |
 | 9 | Caps and budget | Plain code | Every loop ends. Escalation is the default exit. | [Caps](interactions.md#9-caps-budget-and-escalation) |
 | 10 | OTel Collector | Outbound, direct | Plans, rejections, rounds, caps, budget | [OTel](interactions.md#10-otel-collector) |
+| 11 | KEDA | Platform | Scales the graph worker pods, and so the supervisor, on ready rows in `run_jobs` | [Scaling](interactions.md#11-scaling-with-keda) |
+
+## How the supervisor scales
+
+The supervisor runs inside the graph worker pod, so it scales with the graph worker Deployment. **Proposed:** KEDA counts the rows in `run_jobs` that are ready to run and adds or removes graph worker pods to match, between a minimum of 2 and a capped maximum. Incidents waiting for approval, and verify jobs that are not due yet, have no ready row, so they hold no pod. Details: [interactions.md](interactions.md#11-scaling-with-keda).
 
 ## What the supervisor does not do
 

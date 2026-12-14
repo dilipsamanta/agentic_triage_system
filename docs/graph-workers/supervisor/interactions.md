@@ -173,3 +173,32 @@ The supervisor reports through the graph worker's telemetry, directly to the Col
 - Findings and reviews rejected by validation.
 - Rounds used, early stops, and caps reached by type.
 - Budget used against the limit, per incident and per severity.
+
+## 11. Scaling with KEDA
+
+**Proposed.** The supervisor has no pod of its own. It runs inside the graph worker pod, so scaling the graph worker Deployment is scaling the supervisor: every extra pod is one more supervisor that can take incidents.
+
+KEDA scales that Deployment on the rows in `run_jobs` that are ready to run, using its PostgreSQL scaler:
+
+```sql
+SELECT count(*) FROM run_jobs
+WHERE status IN ('queued', 'running') AND available_at <= now();
+```
+
+KEDA runs this query on a fixed interval (for example every 15 to 30 seconds) and sets the replica count to the result divided by the runs one pod handles at once (one, in the current design: [supervisor-pattern.md](../supervisor-pattern.md#how-the-pattern-maps-onto-the-graph-worker-pods)).
+
+| What happens | Effect on pods |
+|---|---|
+| The queue grows (new incidents, resumes after approval, verify jobs that are due) | KEDA adds graph worker pods, each with its own supervisor |
+| The queue empties | Pods are removed, down to the minimum |
+| An incident waits at the human gate | No ready row, so it holds no pod |
+| A delayed verify job is not due yet | Not counted until `available_at` passes |
+
+| Setting | Proposed value | Why |
+|---|---|---|
+| Minimum replicas | 2 | Not 0: the first incident after a quiet period should not wait for a pod to start, and two pods survive one pod or node failing |
+| Maximum replicas | Capped | Each pod holds Postgres connections, and more supervisors do not help once the LLM provider's rate limit is reached |
+| Scale-down delay | A few minutes | Avoids adding and removing pods while the queue moves up and down |
+| Shutdown | Graceful | A pod being removed saves its checkpoint and releases its job, so another pod continues it at once ([graph-workers/interactions.md](../interactions.md#1-postgres-job-table)) |
+
+This is not a Kubernetes Job per incident. A `run_jobs` row is a unit of work in Postgres, and the pods that claim it are long-running.
