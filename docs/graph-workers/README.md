@@ -10,6 +10,8 @@ The graph itself (nodes, edges, caps) is described in [02. Architecture](../02-a
 |---|---|
 | [supervisor-pattern.md](supervisor-pattern.md) | The supervisor design pattern the graph follows, with an expanded diagram across the worker pods and agent services |
 | [interactions.md](interactions.md) | Each component the workers talk to: direction, what is exchanged, and what happens when it fails |
+| [critic/](critic/README.md) | The critic agent: reviews findings, ranks causes, matches runbooks, or asks for another round |
+| [verify/](verify/README.md) | The Verify agent: checks whether the symptom recovered after an approved step |
 
 ## Who the workers talk to
 
@@ -60,7 +62,7 @@ Solid arrows are calls. Agent, tool and model calls go through agentgateway; dat
 1. **How a resume reaches a worker.** Doc 06 says the approval reaches the approval endpoint and the graph resumes, but not how. The proposal is a `resume` job in `run_jobs` ([interactions.md](interactions.md#6-approvals-and-human-input-indirect)).
 2. **Who calls the paging tool.** The docs say every cap or failure ends in a page, but name no component that pages. Left open: for now the Notifier only posts to Slack ([notifier/interactions.md](../notifier/interactions.md#5-paging-open-question)).
 3. **LLM provider and models per agent.** Not chosen yet ([doc 10](../10-assumptions-and-open-questions.md)).
-4. **Where runbooks live** and how the critic, which has no tools, gets them ([doc 10](../10-assumptions-and-open-questions.md)).
+4. **Where runbooks live** and how the critic, which has no tools, gets them. The proposal is that the supervisor sends candidate runbooks in the critic's task ([critic/interactions.md](critic/interactions.md#3-runbooks)).
 5. **Where the kill switch flag is stored.** [Doc 05](../05-failure-handling-and-loops.md#kill-switch) says agentgateway and the Executor check it, but not where it lives.
 
 Agent identity at the gateway is no longer open: each agent is its own service with its own identity ([interactions.md](interactions.md#how-the-calling-agent-is-identified)).

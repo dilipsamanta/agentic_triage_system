@@ -4,7 +4,7 @@ Verify answers one question after the Executor has run an approved step: did the
 
 It is an agent service, called by the supervisor over A2A. It reads metrics and other telemetry with read-only tools and uses a model to explain the result. The decision to close rests on plain-code checks: an incident closes only when the condition of the alert that opened it is clear and stays clear.
 
-How it fits into the graph is described in [02. Architecture](../02-architecture.md) and [05. Failure handling and loops](../05-failure-handling-and-loops.md). This folder covers **what Verify talks to** and how.
+How it fits into the graph is described in [02. Architecture](../../02-architecture.md) and [05. Failure handling and loops](../../05-failure-handling-and-loops.md). This folder covers **what Verify talks to** and how.
 
 | Document | What it covers |
 |---|---|
@@ -55,5 +55,5 @@ Verify only returns a verdict. The supervisor acts on it: closing, reopening and
 1. **Deterministic recovery rule.** The proposal is to re-run the original alert's query over the observation window ([interactions.md](interactions.md#3-how-recovery-is-decided)). This needs the alert's rule (its query and threshold) to be available, from the Alertmanager payload or the rule store.
 2. **Settle time and observation window.** Proposed 5 and 10 minutes. They may need to differ per step and per service.
 3. **Waiting without holding a worker.** The proposal is a delayed `verify` job in `run_jobs`, a third job kind next to `start` and `resume`.
-4. **Alertmanager "resolved" notifications.** Should Intake's handling of a resolved alert ([intake-service/README.md](../intake-service/README.md#open-questions)) feed into Verify as a supporting signal?
-5. **Close automatically, or ask the on-call?** Today "recovered" closes the incident. Early on, the on-call might confirm closes, as in the shadow and assist stages of [doc 10](../10-assumptions-and-open-questions.md#suggested-rollout).
+4. **Alertmanager "resolved" notifications.** Should Intake's handling of a resolved alert ([intake-service/README.md](../../intake-service/README.md#open-questions)) feed into Verify as a supporting signal?
+5. **Close automatically, or ask the on-call?** Today "recovered" closes the incident. Early on, the on-call might confirm closes, as in the shadow and assist stages of [doc 10](../../10-assumptions-and-open-questions.md#suggested-rollout).

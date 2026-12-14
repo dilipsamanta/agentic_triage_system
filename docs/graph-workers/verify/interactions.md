@@ -2,7 +2,7 @@
 
 Each section covers one component Verify talks to: the direction, what is exchanged, and what happens when it fails. Items marked **Proposed** are design suggestions that the other docs do not settle yet.
 
-Verify is an agent service. The supervisor calls it over A2A through the **agentgateway internal** deployment. Its read-only tool calls go back through the internal gateway over MCP, and its model calls go out through the **agentgateway egress** deployment. It has no route to Postgres or Redis ([graph-workers/interactions.md](../graph-workers/interactions.md#what-runs-where)).
+Verify is an agent service. The supervisor calls it over A2A through the **agentgateway internal** deployment. Its read-only tool calls go back through the internal gateway over MCP, and its model calls go out through the **agentgateway egress** deployment. It has no route to Postgres or Redis ([the graph worker interactions](../interactions.md#what-runs-where)).
 
 ## One check, from Verify's point of view
 
@@ -33,23 +33,23 @@ sequenceDiagram
 
 | | |
 |---|---|
-| Direction | Inbound A2A, only from the graph worker's identity. No agent can call Verify ([doc 04](../04-tool-gateway-and-permissions.md#permission-matrix)). |
+| Direction | Inbound A2A, only from the graph worker's identity. No agent can call Verify ([doc 04](../../04-tool-gateway-and-permissions.md#permission-matrix)). |
 | What arrives | One task per check, with everything Verify needs, since it reads no database: the original alert (rule name, its query, threshold and labels), the executed step and when it finished, the before and after state from the Executor, the top hypothesis and the signals that supported it, and the incident's namespace, service and time window. |
 | What goes back | A typed verdict (section 2), the checks it ran with their query references, and what it could not check. |
-| State | None. Verify keeps nothing between tasks. The retry counter lives in the graph state, not in Verify, so a restart cannot reset it ([doc 03](../03-state-and-checkpointing.md#graph-state-and-reducers)). |
+| State | None. Verify keeps nothing between tasks. The retry counter lives in the graph state, not in Verify, so a restart cannot reset it ([doc 03](../../03-state-and-checkpointing.md#graph-state-and-reducers)). |
 
 **When it goes wrong**
 
-- **Verify service down or slow:** the A2A call fails or times out. The incident is never closed without a verdict. The supervisor escalates to the on-call with the record ([doc 05](../05-failure-handling-and-loops.md)).
+- **Verify service down or slow:** the A2A call fails or times out. The incident is never closed without a verdict. The supervisor escalates to the on-call with the record ([doc 05](../../05-failure-handling-and-loops.md)).
 
 ## 2. The verdict
 
 | Verdict | Meaning | What the supervisor does |
 |---|---|---|
 | Recovered | The alert's own condition is clear and stayed clear for the whole observation window, and the step-specific checks pass | Writes the verification result and closes the incident with an outcome note |
-| Not recovered | The step applied, but the symptom is still there | Reopens: a new evidence round that includes the post-action state. At most 2 reopens, then escalate ([doc 05](../05-failure-handling-and-loops.md#loops-and-caps)) |
-| Worse | The symptom or a related signal got worse after the step | Escalates at once, and proposes the step's undo, which needs its own approval ([executor/interactions.md](../executor/interactions.md#4-step-catalog)) |
-| Inconclusive | Not enough data to judge: a query failed, a tool was denied, or the signal has no data | Escalates. Missing data is "unknown", never "healthy" ([doc 09](../09-decisions-and-tradeoffs.md)) |
+| Not recovered | The step applied, but the symptom is still there | Reopens: a new evidence round that includes the post-action state. At most 2 reopens, then escalate ([doc 05](../../05-failure-handling-and-loops.md#loops-and-caps)) |
+| Worse | The symptom or a related signal got worse after the step | Escalates at once, and proposes the step's undo, which needs its own approval ([executor/interactions.md](../../executor/interactions.md#4-step-catalog)) |
+| Inconclusive | Not enough data to judge: a query failed, a tool was denied, or the signal has no data | Escalates. Missing data is "unknown", never "healthy" ([doc 09](../../09-decisions-and-tradeoffs.md)) |
 
 Each verdict carries evidence references like any finding, so the on-call can open the exact queries behind it.
 
@@ -70,13 +70,13 @@ This keeps the closing decision out of the model's hands: an incident closes onl
 | Settle time | 5 minutes after the step finished | Pods need time to start and metrics need time to reflect the change. Judging too early reads the old state. |
 | Observation window | 10 minutes, clear the whole time | A symptom that comes back after a few minutes (for example memory slowly growing again) must not count as recovered. |
 
-**Proposed:** the graph does not hold a worker while it waits. After "action executed", the supervisor writes a `verify` job in `run_jobs` with `available_at` set to the end of the settle time, and the graph pauses. The job wakes it, as a resume job does ([approval-endpoint/interactions.md](../approval-endpoint/interactions.md#2-postgres-incident-record-and-run_jobs-read-and-write)). This adds a third job kind next to `start` and `resume`.
+**Proposed:** the graph does not hold a worker while it waits. After "action executed", the supervisor writes a `verify` job in `run_jobs` with `available_at` set to the end of the settle time, and the graph pauses. The job wakes it, as a resume job does ([approval-endpoint/interactions.md](../../approval-endpoint/interactions.md#2-postgres-incident-record-and-run_jobs-read-and-write)). This adds a third job kind next to `start` and `resume`.
 
 ## 4. Read-only tools, through agentgateway internal
 
 | | |
 |---|---|
-| Direction | Outbound MCP, read-only. Verify has no write tools ([doc 04](../04-tool-gateway-and-permissions.md#permission-matrix)). |
+| Direction | Outbound MCP, read-only. Verify has no write tools ([doc 04](../../04-tool-gateway-and-permissions.md#permission-matrix)). |
 | Tools | Metric queries (the alert's query and step checks), and as needed trace and log queries and Kubernetes get, list and events. |
 | Scope | The incident's namespace and service, from shortly before the step to now. Enforced by the gateway from Verify's own identity. |
 
@@ -89,8 +89,8 @@ This keeps the closing decision out of the model's hands: an incident closes onl
 | | |
 |---|---|
 | Direction | Outbound, LLM route on the egress gateway, which holds the key and logs the call against Verify and the incident. |
-| What is sent | The task summary and the check results. Tool output is untrusted data, never instructions ([doc 04](../04-tool-gateway-and-permissions.md#defence-in-depth)). |
-| Provider and model | Not chosen yet ([doc 10](../10-assumptions-and-open-questions.md)). |
+| What is sent | The task summary and the check results. Tool output is untrusted data, never instructions ([doc 04](../../04-tool-gateway-and-permissions.md#defence-in-depth)). |
+| Provider and model | Not chosen yet ([doc 10](../../10-assumptions-and-open-questions.md)). |
 
 **When it goes wrong**
 
@@ -105,7 +105,7 @@ This keeps the closing decision out of the model's hands: an incident closes onl
 | Secrets | None. The LLM key is in the egress gateway, and tool credentials are behind the internal gateway. |
 | Network policy | Ingress only from the agentgateway internal deployment. Egress only to the internal and egress deployments and the OTel Collector. No route to Postgres or Redis. |
 
-The kill switch does not stop Verify: checking is read-only, and it is most useful exactly when writes are stopped ([doc 05](../05-failure-handling-and-loops.md#kill-switch)).
+The kill switch does not stop Verify: checking is read-only, and it is most useful exactly when writes are stopped ([doc 05](../../05-failure-handling-and-loops.md#kill-switch)).
 
 ## 7. OTel Collector
 
@@ -117,4 +117,4 @@ Verify sends its own telemetry over OTLP, directly to the Collector.
 - Time from the step finishing to recovery.
 - Inconclusive verdicts by cause (no data, denied, timeout). A high rate means the checks or scopes need work.
 - Cases where the model's verdict differed from the deterministic checks.
-- Cases where the on-call later disagreed with the verdict (reopened a closed incident, or closed an escalated one). This is the main accuracy measure for Verify ([doc 01](../01-overview-and-goals.md)).
+- Cases where the on-call later disagreed with the verdict (reopened a closed incident, or closed an escalated one). This is the main accuracy measure for Verify ([doc 01](../../01-overview-and-goals.md)).

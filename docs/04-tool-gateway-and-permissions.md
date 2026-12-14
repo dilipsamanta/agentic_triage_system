@@ -76,7 +76,7 @@ On every call it checks:
 | Logs agent | Log store queries | Read-only | Affected namespace and service, row and time limits |
 | Kubernetes agent | Kubernetes API (get, list, events) | Read-only ServiceAccount, no access to Secrets | Affected namespace |
 | Change agent | Deploy history (GitOps, Helm, config, flags) | Read-only | Affected service, last 2 hours |
-| Critic | None | Reads the incident record only | Incident |
+| Critic | None (LLM route only) | Gets the findings in the A2A task. No database or telemetry access. | Incident |
 | Supervisor | Incident record | Only writer | Incident |
 | Executor | Pre-approved runbook steps: rollback, scale, restart | Write, only after approval | One namespace, no shell, no `exec` |
 | Notifier | Slack Web API | Post and edit messages | Incident channel |
