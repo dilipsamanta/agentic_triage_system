@@ -35,6 +35,7 @@ Numbers and choices below were picked as reasonable starting points. They are no
 9. **Model choice** per agent and the outage fallback.
 10. **Data handling**: what the OTel Collector redacts before agents ever see it.
 11. **Channel model**: channel per incident or a shared channel with threads.
+12. **agentgateway as the only path**: how many replicas, the latency it adds per hop, and that the deployed version supports every route used here (A2A, MCP, OpenAI-compatible embeddings and chat, HTTP, TCP to Postgres and Redis).
 
 ## Suggested rollout
 

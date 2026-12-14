@@ -25,7 +25,7 @@ When an alert fires on a Kubernetes platform, an on-call engineer has to find th
 | Principle | What it means in practice |
 |---|---|
 | Agents think, humans own writes | Specialists are read-only. Every write pauses the graph for human approval. |
-| Enforce outside the model | Permissions live in a tool gateway, Kubernetes RBAC and network policy, never in prompts. |
+| Enforce outside the model | Permissions live in agentgateway (the single gateway for every call, internal and external), Kubernetes RBAC and network policy, never in prompts. |
 | Deterministic edges | Intake, notifier and gateway are plain code. Only reasoning steps use an LLM. |
 | One source of truth | A single append-only incident record. Agents are stateless and read a snapshot. |
 | Evidence or it did not happen | Every claim links to the query and the trace, span or log IDs behind it. |

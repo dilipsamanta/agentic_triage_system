@@ -10,7 +10,7 @@ Intake verifies the webhook, checks the semantic cache (no similar open alert), 
 
 ## 2. Each specialist pulls its own evidence
 
-Using the pod, namespace and time window from the alert, through the tool gateway:
+Using the pod, namespace and time window from the alert, each specialist (called by the supervisor over A2A) queries its tools over MCP, both through agentgateway:
 
 | Specialist | Looks at | Returns one short finding (example) |
 |---|---|---|

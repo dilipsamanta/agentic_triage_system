@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1400 1070" width="1400" height="1070" role="img" aria-label="Supervisor pattern inside the graph workers" font-family="Segoe UI, Helvetica, Arial, sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1400 1080" width="1400" height="1080" role="img" aria-label="Supervisor pattern across graph worker pods and agent services, through agentgateway" font-family="Segoe UI, Helvetica, Arial, sans-serif">
   <title>Supervisor pattern inside the graph workers</title>
   <defs>
     <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
@@ -8,160 +8,180 @@
       .box { fill: #ffffff; stroke: #4b5563; stroke-width: 1.5; }
       .hub { fill: #ffffff; stroke: #111827; stroke-width: 2.6; }
       .pod { fill: #ffffff; stroke: #4b5563; stroke-width: 1.5; }
-      .podsel { fill: #eef2ff; stroke: #111827; stroke-width: 2.2; }
+      .podsel { fill: #ffffff; stroke: #111827; stroke-width: 2.2; }
       .prod { fill: #ffd9b8; stroke: #4b5563; stroke-width: 1.5; }
       .state { fill: #cfe2ff; stroke: #4b5563; stroke-width: 1.5; }
+      .gw { fill: #eef2ff; stroke: #111827; stroke-width: 2.6; }
       .group { fill: #fafafa; stroke: #9ca3af; stroke-width: 1.2; stroke-dasharray: 6 4; }
-      .inner { fill: none; stroke: #9ca3af; stroke-width: 1.2; stroke-dasharray: 6 4; }
       .zoom { fill: none; stroke: #9ca3af; stroke-width: 1.2; stroke-dasharray: 3 4; }
       .flow { fill: none; stroke: #374151; stroke-width: 1.6; marker-end: url(#ah); }
       .both { fill: none; stroke: #374151; stroke-width: 1.6; marker-start: url(#ah); marker-end: url(#ah); }
+      .bus { fill: none; stroke: #374151; stroke-width: 1.6; }
       .soft { fill: none; stroke: #6b7280; stroke-width: 1.4; stroke-dasharray: 4 4; marker-start: url(#ah); marker-end: url(#ah); }
-      .loop { fill: none; stroke: #374151; stroke-width: 1.6; stroke-dasharray: 7 5; marker-end: url(#ah); }
       .t { font-size: 15px; font-weight: 600; fill: #111827; text-anchor: middle; }
       .th { font-size: 18px; font-weight: 700; fill: #111827; text-anchor: middle; }
       .s { font-size: 12px; fill: #4b5563; text-anchor: middle; }
       .lbl { font-size: 12px; fill: #374151; }
       .grp { font-size: 13px; font-weight: 600; fill: #4b5563; }
+      .gh { font-size: 13px; font-weight: 700; fill: #111827; text-anchor: middle; }
+      .gs { font-size: 12px; fill: #374151; text-anchor: middle; }
       .note { font-size: 12.5px; fill: #374151; }
     </style>
   </defs>
 
-  <rect x="0" y="0" width="1400" height="1070" fill="#ffffff"/>
+  <rect x="0" y="0" width="1400" height="1080" fill="#ffffff"/>
 
   <!-- Title -->
   <text x="20" y="36" font-size="22" font-weight="700" fill="#111827">Supervisor pattern inside the graph workers</text>
-  <text x="20" y="60" font-size="13" fill="#4b5563">Every graph worker pod runs the same supervisor graph, one incident at a time. Inside it, the supervisor is the hub and every agent is one of its workers.</text>
+  <text x="20" y="60" font-size="13" fill="#4b5563">Each graph worker pod runs the supervisor for one incident. The worker agents are separate services. Every supervisor-to-agent and agent-to-tool call passes through agentgateway.</text>
 
   <!-- Graph worker pods -->
-  <rect class="group" x="20" y="78" width="1360" height="122" rx="12"/>
-  <text class="grp" x="34" y="98">Graph worker pods: one Deployment, many replicas. Each pod claims a job and runs one incident's graph.</text>
-  <rect class="podsel" x="60" y="112" width="300" height="66" rx="10"/>
-  <text class="t" x="210" y="138">Pod A</text>
-  <text class="s" x="210" y="158">incident 01J…A: running</text>
-  <rect class="pod" x="400" y="112" width="300" height="66" rx="10"/>
-  <text class="t" x="550" y="138">Pod B</text>
-  <text class="s" x="550" y="158">incident 01J…B: running (same graph)</text>
-  <rect class="pod" x="740" y="112" width="300" height="66" rx="10"/>
-  <text class="t" x="890" y="138">Pod C</text>
-  <text class="s" x="890" y="158">idle: polling for the next job</text>
-  <rect class="state" x="1100" y="112" width="250" height="66" rx="10"/>
-  <text class="t" x="1225" y="138">run_jobs (Postgres)</text>
-  <text class="s" x="1225" y="158">start and resume jobs</text>
-  <path class="flow" d="M1040,145 H1100"/>
+  <rect class="group" x="20" y="78" width="1140" height="122" rx="12"/>
+  <text class="grp" x="34" y="98">Graph worker pods: one Deployment, many replicas. Each pod claims a job and runs one incident's supervisor graph.</text>
+  <rect class="podsel" x="40" y="112" width="250" height="66" rx="10"/>
+  <text class="t" x="165" y="138">Pod A</text>
+  <text class="s" x="165" y="158">incident 01J…A: running</text>
+  <rect class="pod" x="310" y="112" width="250" height="66" rx="10"/>
+  <text class="t" x="435" y="138">Pod B</text>
+  <text class="s" x="435" y="158">incident 01J…B: running</text>
+  <rect class="pod" x="580" y="112" width="250" height="66" rx="10"/>
+  <text class="t" x="705" y="138">Pod C</text>
+  <text class="s" x="705" y="158">idle: polling for the next job</text>
+  <rect class="state" x="890" y="112" width="250" height="66" rx="10"/>
+  <text class="t" x="1015" y="138">run_jobs (Postgres)</text>
+  <text class="s" x="1015" y="158">claimed through agentgateway</text>
+  <path class="flow" d="M830,145 H890"/>
 
   <!-- Zoom lines from Pod A -->
-  <path class="zoom" d="M60,178 L20,240"/>
-  <path class="zoom" d="M360,178 L1380,240"/>
-  <text class="lbl" x="420" y="226" fill="#6b7280">Pod A, expanded</text>
+  <path class="zoom" d="M40,178 L20,240"/>
+  <path class="zoom" d="M290,178 L1140,240"/>
+  <text class="lbl" x="360" y="226" fill="#6b7280">Pod A, expanded</text>
 
   <!-- Expanded pod -->
-  <rect class="group" x="20" y="240" width="1360" height="560" rx="12"/>
+  <rect class="group" x="20" y="240" width="1120" height="310" rx="12"/>
   <text class="grp" x="34" y="262">Inside Pod A: the supervisor graph for incident 01J…A</text>
 
-  <!-- Specialist workers -->
-  <rect class="inner" x="125" y="272" width="1150" height="100" rx="10"/>
-  <text class="lbl" x="140" y="289" fill="#6b7280">Specialist workers: read-only, run in parallel (LangGraph Send), never call each other</text>
-  <rect class="box" x="140" y="302" width="200" height="56" rx="10"/>
-  <text class="t" x="240" y="326">Traces agent</text>
-  <text class="s" x="240" y="344">slow or failing spans</text>
-  <rect class="box" x="370" y="302" width="200" height="56" rx="10"/>
-  <text class="t" x="470" y="326">Metrics agent</text>
-  <text class="s" x="470" y="344">rates, errors, saturation</text>
-  <rect class="box" x="600" y="302" width="200" height="56" rx="10"/>
-  <text class="t" x="700" y="326">Logs agent</text>
-  <text class="s" x="700" y="344">error patterns, last lines</text>
-  <rect class="box" x="830" y="302" width="200" height="56" rx="10"/>
-  <text class="t" x="930" y="326">Kubernetes agent</text>
-  <text class="s" x="930" y="344">pod state, restarts, events</text>
-  <rect class="box" x="1060" y="302" width="200" height="56" rx="10"/>
-  <text class="t" x="1160" y="326">Change agent</text>
-  <text class="s" x="1160" y="344">deploys, config, flags</text>
+  <rect class="box" x="50" y="290" width="290" height="90" rx="10"/>
+  <text class="t" x="195" y="316">Graph state (owned by supervisor)</text>
+  <text class="s" x="195" y="336">findings: one key per agent (reducer)</text>
+  <text class="s" x="195" y="353">hypotheses, rounds used, retries,</text>
+  <text class="s" x="195" y="370">budget: steps, tokens, minutes, dollars</text>
+  <path class="soft" d="M340,335 H420"/>
 
-  <!-- Spokes: supervisor to specialists -->
-  <path class="both" d="M240,358 L610,470"/>
-  <path class="both" d="M470,358 L655,470"/>
-  <path class="both" d="M700,358 L700,470"/>
-  <path class="both" d="M930,358 L745,470"/>
-  <path class="both" d="M1160,358 L790,470"/>
-  <text class="lbl" x="712" y="404">↓ task + snapshot</text>
-  <text class="lbl" x="712" y="421">↑ typed finding</text>
+  <rect class="hub" x="420" y="290" width="280" height="90" rx="12"/>
+  <text class="th" x="560" y="318">Supervisor</text>
+  <text class="s" x="560" y="339">plans each round, routes work,</text>
+  <text class="s" x="560" y="356">validates findings, enforces caps,</text>
+  <text class="s" x="560" y="373">only writer to the incident record</text>
 
-  <!-- Supervisor hub -->
-  <rect class="hub" x="560" y="470" width="280" height="90" rx="12"/>
-  <text class="th" x="700" y="498">Supervisor</text>
-  <text class="s" x="700" y="519">plans each round, routes work,</text>
-  <text class="s" x="700" y="536">validates findings, enforces caps,</text>
-  <text class="s" x="700" y="553">only writer to the incident record</text>
+  <!-- Supervisor to gateway (A2A) -->
+  <path class="both" d="M700,335 H1180"/>
+  <text class="lbl" x="760" y="326">A2A: task + snapshot to each chosen agent →</text>
+  <text class="lbl" x="760" y="352">← typed finding back</text>
+  <text class="lbl" x="760" y="384" fill="#6b7280">rounds: the critic can ask again (max 3),</text>
+  <text class="lbl" x="760" y="400" fill="#6b7280">Verify can send it back (reopen max 2)</text>
 
-  <!-- Graph state -->
-  <rect class="box" x="90" y="470" width="310" height="90" rx="10"/>
-  <text class="t" x="245" y="496">Graph state (owned by supervisor)</text>
-  <text class="s" x="245" y="516">findings: one key per specialist (reducer)</text>
-  <text class="s" x="245" y="533">hypotheses, rounds used, retries,</text>
-  <text class="s" x="245" y="550">budget: steps, tokens, minutes, dollars</text>
-  <path class="soft" d="M400,515 H560"/>
-  <text class="lbl" x="420" y="507">reads and updates</text>
+  <!-- Fixed path inside the pod -->
+  <path class="flow" d="M550,380 V440"/>
+  <rect class="prod" x="440" y="440" width="220" height="60" rx="10"/>
+  <text class="t" x="550" y="465">Human gate</text>
+  <text class="s" x="550" y="484">interrupt(): on-call approves</text>
+  <path class="flow" d="M660,470 H720"/>
+  <rect class="prod" x="720" y="440" width="220" height="60" rx="10"/>
+  <text class="t" x="830" y="465">Executor</text>
+  <text class="s" x="830" y="484">one approved step, plain code</text>
+  <path class="flow" d="M940,470 H1180"/>
+  <text class="lbl" x="952" y="462">MCP: one write + token</text>
+  <text class="lbl" x="440" y="530" fill="#6b7280">Human gate → Executor is a fixed path of plain-code edges. The supervisor decides when to enter it.</text>
+  <text class="lbl" x="50" y="420" fill="#6b7280">LangGraph checkpoints the state</text>
+  <text class="lbl" x="50" y="436" fill="#6b7280">after every step (Redis, via agentgateway)</text>
 
-  <!-- Critic worker -->
-  <rect class="box" x="1020" y="485" width="260" height="60" rx="10"/>
-  <text class="t" x="1150" y="510">Critic worker · no tools</text>
-  <text class="s" x="1150" y="529">checks evidence, ranks causes</text>
-  <path class="both" d="M840,515 H1020"/>
-  <text class="lbl" x="852" y="506">findings → ranked causes</text>
-  <path class="loop" d="M1150,545 V580 H820 V560"/>
-  <text class="lbl" x="880" y="575">gaps: ask again (max 3 rounds)</text>
+  <!-- agentgateway column -->
+  <rect class="gw" x="1180" y="240" width="190" height="700" rx="14"/>
+  <text x="1275" y="276" font-size="20" font-weight="700" fill="#111827" text-anchor="middle">agentgateway</text>
+  <text class="gs" x="1275" y="298">the only path for</text>
+  <text class="gs" x="1275" y="314">every call</text>
+  <text class="gh" x="1275" y="420">A2A</text>
+  <text class="gs" x="1275" y="440">only the supervisor</text>
+  <text class="gs" x="1275" y="456">may call agents</text>
+  <text class="gh" x="1275" y="520">MCP</text>
+  <text class="gs" x="1275" y="540">tools scoped per</text>
+  <text class="gs" x="1275" y="556">agent identity</text>
+  <text class="gs" x="1275" y="572">writes need the token</text>
+  <text class="gh" x="1275" y="760">Denied</text>
+  <text class="gs" x="1275" y="780">agent → agent</text>
+  <text class="gs" x="1275" y="796">anything direct</text>
+  <text class="gh" x="1275" y="860">Also here</text>
+  <text class="gs" x="1275" y="880">LLM, TCP to Postgres</text>
+  <text class="gs" x="1275" y="896">and Redis, OTLP</text>
 
-  <!-- Fixed path: gate, executor, verify -->
-  <path class="flow" d="M640,560 V610 H450 V650"/>
-  <text class="lbl" x="460" y="604">fix ranked: propose one action</text>
-  <rect class="prod" x="330" y="650" width="240" height="64" rx="10"/>
-  <text class="t" x="450" y="676">Human gate</text>
-  <text class="s" x="450" y="696">interrupt(): on-call approves</text>
-  <path class="flow" d="M570,682 H630"/>
-  <rect class="prod" x="630" y="650" width="240" height="64" rx="10"/>
-  <text class="t" x="750" y="676">Executor worker</text>
-  <text class="s" x="750" y="696">one approved step, plain code</text>
-  <path class="flow" d="M870,682 H930"/>
-  <rect class="box" x="930" y="650" width="240" height="64" rx="10"/>
-  <text class="t" x="1050" y="676">Verify worker</text>
-  <text class="s" x="1050" y="696">did metrics recover?</text>
-  <path class="loop" d="M1170,682 H1220 V620 H760 V560"/>
-  <text class="lbl" x="900" y="614">not recovered: reopen (max 2)</text>
-  <text class="note" x="330" y="742">Human gate → Executor → Verify is a fixed path of plain-code edges. The supervisor only decides when to enter it.</text>
-  <text class="note" x="330" y="762">Any cap reached, budget spent or failure: the supervisor escalates to the on-call (the default exit).</text>
+  <!-- Agent services -->
+  <rect class="group" x="20" y="600" width="1120" height="170" rx="12"/>
+  <path class="bus" d="M1180,620 H110"/>
+  <path class="both" d="M110,620 V640"/>
+  <path class="both" d="M266,620 V640"/>
+  <path class="both" d="M422,620 V640"/>
+  <path class="both" d="M578,620 V640"/>
+  <path class="both" d="M734,620 V640"/>
+  <path class="both" d="M890,620 V640"/>
+  <path class="both" d="M1046,620 V640"/>
+  <rect class="box" x="40" y="640" width="140" height="60" rx="10"/>
+  <text class="t" x="110" y="665">Traces</text>
+  <text class="s" x="110" y="684">read-only tools</text>
+  <rect class="box" x="196" y="640" width="140" height="60" rx="10"/>
+  <text class="t" x="266" y="665">Metrics</text>
+  <text class="s" x="266" y="684">read-only tools</text>
+  <rect class="box" x="352" y="640" width="140" height="60" rx="10"/>
+  <text class="t" x="422" y="665">Logs</text>
+  <text class="s" x="422" y="684">read-only tools</text>
+  <rect class="box" x="508" y="640" width="140" height="60" rx="10"/>
+  <text class="t" x="578" y="665">Kubernetes</text>
+  <text class="s" x="578" y="684">read-only tools</text>
+  <rect class="box" x="664" y="640" width="140" height="60" rx="10"/>
+  <text class="t" x="734" y="665">Change</text>
+  <text class="s" x="734" y="684">read-only tools</text>
+  <rect class="box" x="820" y="640" width="140" height="60" rx="10"/>
+  <text class="t" x="890" y="665">Critic</text>
+  <text class="s" x="890" y="684">no tools, ranks</text>
+  <rect class="box" x="976" y="640" width="140" height="60" rx="10"/>
+  <text class="t" x="1046" y="665">Verify</text>
+  <text class="s" x="1046" y="684">metric checks</text>
+  <text class="lbl" x="40" y="728">Each agent's own LLM and MCP tool calls also go out through agentgateway, under that agent's identity.</text>
+  <path class="both" d="M1140,724 H1180"/>
+  <text class="grp" x="34" y="758">Agent services (worker agents): separate Deployments, one identity each, stateless, shared by all pods</text>
 
-  <!-- Outside the pod -->
-  <path class="flow" d="M245,800 V840"/>
-  <text class="lbl" x="255" y="826">append validated events</text>
-  <rect class="state" x="60" y="840" width="370" height="64" rx="10"/>
-  <text class="t" x="245" y="866">Incident record (Postgres)</text>
-  <text class="s" x="245" y="886">supervisor writes; workers read a snapshot</text>
-  <path class="both" d="M600,800 V840"/>
-  <rect class="box" x="470" y="840" width="260" height="64" rx="10"/>
-  <text class="t" x="600" y="866">Redis checkpoints</text>
-  <text class="s" x="600" y="886">saved after every node</text>
-  <path class="both" d="M910,800 V840"/>
-  <rect class="box" x="780" y="840" width="260" height="64" rx="10"/>
-  <text class="t" x="910" y="866">LLM provider</text>
-  <text class="s" x="910" y="886">supervisor, specialists, critic, verify</text>
-  <path class="flow" d="M1225,800 V840"/>
-  <rect class="box" x="1090" y="840" width="270" height="64" rx="10"/>
-  <text class="t" x="1225" y="866">agentgateway → tools</text>
-  <text class="s" x="1225" y="886">specialists read, Executor writes</text>
+  <!-- Reached only through agentgateway -->
+  <text class="lbl" x="40" y="812" font-weight="600">Reached only through agentgateway:</text>
+  <rect class="box" x="40" y="822" width="260" height="64" rx="10"/>
+  <text class="t" x="170" y="846">Tools (MCP servers)</text>
+  <text class="s" x="170" y="866">telemetry, Kubernetes API, deploys</text>
+  <rect class="box" x="320" y="822" width="260" height="64" rx="10"/>
+  <text class="t" x="450" y="846">LLM provider</text>
+  <text class="s" x="450" y="866">supervisor and agents</text>
+  <rect class="state" x="600" y="822" width="260" height="64" rx="10"/>
+  <text class="t" x="730" y="846">Postgres</text>
+  <text class="s" x="730" y="866">incident record, run_jobs</text>
+  <rect class="box" x="880" y="822" width="260" height="64" rx="10"/>
+  <text class="t" x="1010" y="846">Redis</text>
+  <text class="s" x="1010" y="866">checkpoints</text>
+  <path class="both" d="M170,886 V910"/>
+  <path class="both" d="M450,886 V910"/>
+  <path class="both" d="M730,886 V910"/>
+  <path class="both" d="M1010,886 V910"/>
+  <path class="bus" d="M170,910 H1180"/>
 
   <!-- Legend -->
-  <rect class="hub" x="20" y="940" width="22" height="16" rx="3"/>
-  <text class="lbl" x="50" y="953">supervisor (hub)</text>
-  <rect class="prod" x="180" y="940" width="22" height="16" rx="3"/>
-  <text class="lbl" x="210" y="953">can change production</text>
-  <rect class="state" x="370" y="940" width="22" height="16" rx="3"/>
-  <text class="lbl" x="400" y="953">stored in Postgres</text>
-  <path class="both" d="M530,948 H580"/>
-  <text class="lbl" x="590" y="953">request and reply</text>
-  <path class="loop" d="M720,948 H770"/>
-  <text class="lbl" x="780" y="953">capped loop</text>
+  <rect class="hub" x="20" y="960" width="22" height="16" rx="3"/>
+  <text class="lbl" x="50" y="973">supervisor (hub)</text>
+  <rect class="gw" x="180" y="960" width="22" height="16" rx="3"/>
+  <text class="lbl" x="210" y="973">agentgateway</text>
+  <rect class="prod" x="330" y="960" width="22" height="16" rx="3"/>
+  <text class="lbl" x="360" y="973">can change production</text>
+  <rect class="state" x="520" y="960" width="22" height="16" rx="3"/>
+  <text class="lbl" x="550" y="973">stored in Postgres</text>
+  <path class="both" d="M690,968 H740"/>
+  <text class="lbl" x="750" y="973">request and reply</text>
 
-  <text class="note" x="20" y="995">Rules: workers report only to the supervisor and never call each other. Workers return typed findings, not raw telemetry.</text>
-  <text class="note" x="20" y="1015">Only the supervisor writes the incident record. Every loop has a cap. A paused graph holds no pod: the resume can run on any pod.</text>
+  <text class="note" x="20" y="1012">Rules: worker agents report only to the supervisor and never call each other; agentgateway denies agent-to-agent calls. Agents return typed findings,</text>
+  <text class="note" x="20" y="1032">not raw telemetry. Only the supervisor writes the incident record. Every loop has a cap. A paused graph holds no pod: the resume can run on any pod.</text>
 </svg>

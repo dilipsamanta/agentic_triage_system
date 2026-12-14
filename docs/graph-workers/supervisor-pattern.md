@@ -2,7 +2,9 @@
 
 The triage graph that runs inside every graph worker follows the **supervisor pattern**: one central agent, the supervisor, receives the task, splits it into pieces, hands each piece to a specialised worker agent, and decides what happens next from what they report. Workers never talk to each other. Every result comes back to the supervisor.
 
-A note on names: in this pattern the agents that the supervisor directs are called "workers". In this design, "graph workers" are also the Kubernetes pods that run the whole graph. The diagram shows both: the pods at the top, and one pod expanded to show the supervisor and its worker agents.
+A note on names: in this pattern the agents that the supervisor directs are called "workers". In this design, "graph workers" are also the Kubernetes pods that run the supervisor graph. The worker agents run as separate agent services. The diagram shows the pods at the top, one pod expanded with its supervisor, and the agent services it calls.
+
+**Every call between the supervisor and its worker agents, and from the agents to their tools and models, goes through agentgateway.** The supervisor talks to agents over A2A, and agents talk to tools over MCP ([doc 04](../04-tool-gateway-and-permissions.md#one-gateway-for-all-communication)). So the pattern's main rule, that workers report only to the supervisor and never to each other, is enforced by the gateway, not just by the code.
 
 ![Supervisor pattern inside the graph workers](../../images/supervisor-pattern.svg)
 
@@ -10,11 +12,12 @@ A note on names: in this pattern the agents that the supervisor directs are call
 
 | Role in the pattern | In the triage system | What it does |
 |---|---|---|
-| Supervisor | Supervisor node (LLM plus code) | Plans each round, routes work, validates results, enforces caps and budgets, only writer to the incident record |
-| Workers, in parallel | Traces, Metrics, Logs, Kubernetes and Change agents | Each investigates one kind of evidence with read-only tools and returns a typed finding |
-| Reviewer worker | Critic | Compares all findings, ranks causes, or asks the supervisor for another round |
-| Action worker | Executor | Runs one approved runbook step |
-| Checking worker | Verify | Checks whether the symptom recovered |
+| Supervisor | Supervisor node in the graph worker pod (LLM plus code) | Plans each round, routes work, validates results, enforces caps and budgets, only writer to the incident record |
+| Workers, in parallel | Traces, Metrics, Logs, Kubernetes and Change agent services (A2A) | Each investigates one kind of evidence with read-only MCP tools and returns a typed finding |
+| Reviewer worker | Critic agent service (A2A) | Compares all findings, ranks causes, or asks the supervisor for another round |
+| Action worker | Executor node in the graph worker pod (plain code) | Runs one approved runbook step over MCP |
+| Checking worker | Verify agent service (A2A) | Checks whether the symptom recovered |
+| Communication layer | agentgateway | Carries every supervisor-to-agent (A2A) and agent-to-tool (MCP) call. Allows A2A only from the supervisor. |
 | Shared state | Graph state, checkpointed in Redis | Findings (one key per specialist), hypotheses, counters, budget |
 | Permanent record | Incident record in Postgres | Every validated event, written only by the supervisor |
 
@@ -23,8 +26,8 @@ The Human gate is not a worker. It is a pause in the graph where a person decide
 ## How a round works
 
 1. **Plan.** The supervisor reads a snapshot of the incident and decides which specialists to ask, and what to ask each one.
-2. **Fan out.** It sends each chosen specialist a task and the snapshot, in parallel (LangGraph `Send`).
-3. **Investigate.** Each specialist runs its own small loop (choose a query, read the result, decide) through agentgateway, with its own cap.
+2. **Fan out.** It sends each chosen specialist a task and the snapshot, in parallel (LangGraph `Send`), as A2A calls through agentgateway.
+3. **Investigate.** Each specialist service runs its own small loop (choose a query, read the result, decide), making LLM and MCP calls through agentgateway, with its own cap.
 4. **Report.** Each returns a typed finding. A reducer stores each one under its own key, so parallel results never overwrite each other.
 5. **Validate and commit.** The supervisor checks each finding against its schema and appends the valid ones to the incident record.
 6. **Review.** The critic ranks causes, or names the gaps and asks for another round (at most 3).
@@ -57,16 +60,17 @@ A finding that does not match the schema gets one repair attempt, then is record
 
 **What a worker cannot do**
 
-- Call another worker or hand off to it.
-- Write to the incident record or the graph state directly.
-- Choose its own tools or scope. agentgateway enforces both ([doc 04](../04-tool-gateway-and-permissions.md)).
+- Call another worker or hand off to it. agentgateway denies any A2A call that does not come from the supervisor.
+- Write to the incident record or the graph state. Agent services have no route to Postgres or Redis.
+- Choose its own tools or scope. agentgateway enforces both from the agent's own identity ([doc 04](../04-tool-gateway-and-permissions.md)).
 
 ## How the pattern maps onto the graph worker pods
 
-- **One incident, one pod at a time.** The pod that holds the incident's job runs the whole supervisor graph for it. The five specialists run concurrently inside that pod's process, not across pods.
-- **Many incidents, many pods.** Every pod runs the same graph. Pod A and Pod B can triage two incidents at once without sharing anything but Postgres and Redis.
+- **One incident, one graph worker pod at a time.** The pod that holds the incident's job runs the supervisor graph for it. Its parallel fan-out sends A2A calls to the agent services at the same time.
+- **Agents are shared services.** The same Logs agent service answers tasks from Pod A and Pod B. Each task carries its own incident ID and snapshot, and the agent keeps nothing between tasks.
+- **Many incidents, many pods.** Every graph worker pod runs the same graph. Pod A and Pod B can triage two incidents at once without sharing anything but the agent services, Postgres and Redis.
 - **Any pod can continue.** State is in the Redis checkpoint, so after a crash or an approval pause, the next step can run on a different pod ([interactions.md](interactions.md#1-postgres-job-table)).
-- **Scaling is per incident.** More pods means more incidents in parallel, not a faster single incident. A single incident is sped up by the parallel fan-out inside its pod.
+- **Two things scale separately.** More graph worker pods means more incidents in parallel. More replicas of an agent service means that agent keeps up when many incidents need it at once.
 
 ## Why this pattern
 
@@ -85,5 +89,6 @@ The deciding reasons are recorded as decisions 1 and 2 in [09. Decisions and tra
 |---|---|
 | The supervisor is a bottleneck and a single point of failure in the graph | Keep it simple: routing, validation and caps. Checkpoints let any pod continue after a crash. |
 | Extra model calls and latency for routing | Specialists run in parallel. The early-stop rule ends rounds when one cause has strong evidence. |
+| Every supervisor-to-agent call is a network hop through agentgateway | Calls run in parallel, and each agent call is one A2A request per round, not one per tool call. In return, every call is identified, allowed and audited in one place. |
 | Information lost when the supervisor paraphrases workers' results | Findings are stored as returned, with their evidence links. The critic and the on-call read the findings, not the supervisor's summary. |
 | A wrong routing decision skips a useful specialist | The critic can ask for another round, and the report always says what was not checked. |

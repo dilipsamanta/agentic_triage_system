@@ -7,7 +7,7 @@ A multi-agent system that triages production incidents on a Kubernetes platform 
 
 ## Core idea in one paragraph
 
-Agents think, humans own writes. A supervisor routes each incident to five read-only specialist agents (traces, metrics, logs, Kubernetes, changes). A critic compares their findings and ranks causes. Any production change pauses the graph until the on-call approves it in Slack. Every tool call goes through a tool gateway that enforces identity, role and scope outside the model. All facts live in one append-only incident record. Every loop has a cap, and escalation to a human is the default exit.
+Agents think, humans own writes. A supervisor routes each incident to five read-only specialist agents (traces, metrics, logs, Kubernetes, changes). A critic compares their findings and ranks causes. Any production change pauses the graph until the on-call approves it in Slack. Every call, internal or external (agent to agent, agent to tool, service to database, and to and from outside services), goes through one gateway, agentgateway, which enforces identity, role and scope outside the model. All facts live in one append-only incident record. Every loop has a cap, and escalation to a human is the default exit.
 
 ## Documents
 
@@ -16,7 +16,7 @@ Agents think, humans own writes. A supervisor routes each incident to five read-
 | 1 | [docs/01-overview-and-goals.md](docs/01-overview-and-goals.md) | Problem, goals, non-goals, design principles |
 | 2 | [docs/02-architecture.md](docs/02-architecture.md) | Overall diagram, components, end-to-end flow, LangGraph mapping and code sketch, LLM vs plain code, where each piece runs |
 | 3 | [docs/03-state-and-checkpointing.md](docs/03-state-and-checkpointing.md) | Incident record, reducers, Redis checkpointer, crash and approval flows |
-| 4 | [docs/04-tool-gateway-and-permissions.md](docs/04-tool-gateway-and-permissions.md) | Tool gateway, permission matrix, software options |
+| 4 | [docs/04-tool-gateway-and-permissions.md](docs/04-tool-gateway-and-permissions.md) | agentgateway as the single gateway for all traffic, permission matrix, software options |
 | 5 | [docs/05-failure-handling-and-loops.md](docs/05-failure-handling-and-loops.md) | Failure modes, budgets, loop caps, kill switch |
 | 6 | [docs/06-slack-and-human-in-the-loop.md](docs/06-slack-and-human-in-the-loop.md) | Notifier, Slack channel layout, approval flow |
 | 7 | [docs/07-intake-and-deduplication.md](docs/07-intake-and-deduplication.md) | Intake service, incident ID, Redis semantic cache. Interactions in [docs/intake-service/](docs/intake-service/README.md) |
@@ -56,8 +56,7 @@ flowchart LR
   Exec --> Verify["Verify: did metrics recover?"]
   Verify -. "still failing: reopen (max 2)" .-> Sup
 
-  GW["Tool gateway: identity, role, scope, audit"]
-  Tr & Me & Lo & Ku & Ch & Exec --> GW --> Tools["Telemetry stores, Kubernetes API, deploy history, runbook steps"]
+  Tr & Me & Lo & Ku & Ch & Exec --> Tools["Telemetry stores, Kubernetes API, deploy history, runbook steps"]
 
   Record[("Incident record: append-only event log")]
   Sup --> Record
@@ -66,7 +65,28 @@ flowchart LR
   Slack <--> Gate
 ```
 
-Dashed arrows are capped loops. The full whiteboard, with its colour legend, is in [docs/high-level-diagram.md](docs/high-level-diagram.md).
+This is the logical flow. Dashed arrows are capped loops. The full whiteboard, with its colour legend, is in [docs/high-level-diagram.md](docs/high-level-diagram.md).
+
+### Every connection goes through agentgateway
+
+Physically, every arrow above passes through **agentgateway**, the only gateway in the system, for internal and external traffic alike. No component talks to another directly.
+
+```mermaid
+flowchart LR
+  AG{{"agentgateway: every call, internal and external"}}
+  AM["Alertmanager"] -->|"HTTPS webhook"| AG
+  AG <--> IN["Intake service"]
+  AG <--> GW["Graph workers: supervisor graph, human gate, Executor"]
+  AG <-->|"A2A"| AGT["Agent services: traces, metrics, logs, Kubernetes, change, critic, verify"]
+  AG <-->|"MCP"| TL["Tools: telemetry stores, Kubernetes API, deploy history, runbook steps"]
+  AG <-->|"LLM routes"| LLM["OpenAI embeddings, LLM provider"]
+  AG <-->|"TCP"| PG[("Postgres: incident record, run_jobs")]
+  AG <-->|"TCP"| RD[("Redis: checkpoints, semantic cache")]
+  AG <--> NT["Notifier, approval endpoint"]
+  AG <-->|"HTTPS"| SL["Slack, paging tool"]
+```
+
+Routes, rules and the two exceptions are in [docs/04-tool-gateway-and-permissions.md](docs/04-tool-gateway-and-permissions.md#one-gateway-for-all-communication).
 
 ## Technology assumptions
 
@@ -77,7 +97,7 @@ Dashed arrows are capped loops. The full whiteboard, with its colour legend, is 
 | Checkpointer | Redis (`langgraph-checkpoint-redis`) | Chosen in discussion; needs Redis with JSON and Query Engine. See [docs/redis/](docs/redis/README.md) |
 | Duplicate detection | Redis semantic cache with OpenAI `text-embedding-3-small` | Chosen |
 | Human interface | Slack | Given |
-| Tool gateway | agentgateway (Solo.io) plus a policy engine | Gateway chosen; policy engine (OPA or Cerbos) not decided |
+| Gateway | agentgateway (Solo.io) plus a policy engine | Chosen as the only gateway for all internal and external traffic; policy engine (OPA or Cerbos) not decided |
 | Incident record store | Postgres | Chosen |
 | Run queue | Postgres job table (`run_jobs`) | Chosen; written in the same transaction as "incident opened" |
 | Paging | Existing paging tool in parallel with Slack | Assumption |

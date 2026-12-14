@@ -4,7 +4,7 @@
 
 ![Agentic incident triage: overall architecture](../images/architecture.svg)
 
-Peach boxes can change production. The blue bar is the incident record. Dashed arrows are capped loops. The full design whiteboard is in [high-level-diagram.md](high-level-diagram.md).
+agentgateway sits in the middle because every call passes through it: internal services on the left, agents, tools, models, data stores and outside services on the right. Peach marks what can change production. Blue is the permanent record. The capped loops are listed in the flow under the diagram. The full design whiteboard is in [high-level-diagram.md](high-level-diagram.md), and it predates the single-gateway decision.
 
 ## Components
 
@@ -13,27 +13,29 @@ Peach boxes can change production. The blue bar is the incident record. Dashed a
 | Intake | Plain code (small web service) | Receives the Alertmanager webhook, verifies it, groups and deduplicates, creates or finds the incident, writes the first event, starts the graph run |
 | Redis semantic cache | Redis (vector search) | Finds similar open alerts so repeats attach to an existing incident |
 | Supervisor | LangGraph node (LLM plus code) | Routes work, enforces budgets, validates agent results, and is the only writer to the incident record |
-| Traces agent | LLM agent, read-only | Slow or failing spans to and from the service in the time window |
-| Metrics agent | LLM agent, read-only | Rates, errors, saturation, SLO burn, memory and CPU around the first symptom |
-| Logs agent | LLM agent, read-only | Error patterns, last lines before a container exit |
-| Kubernetes agent | LLM agent, read-only | Pod and container state, last exit reason, restarts, events, rollouts |
-| Change agent | LLM agent, read-only | Deploys, GitOps syncs, config and flag changes in the recent window |
-| Critic | LLM agent, no tools | Compares findings, checks evidence, matches runbooks, ranks causes or asks for another round |
+| Traces agent | LLM agent service (A2A), read-only | Slow or failing spans to and from the service in the time window |
+| Metrics agent | LLM agent service (A2A), read-only | Rates, errors, saturation, SLO burn, memory and CPU around the first symptom |
+| Logs agent | LLM agent service (A2A), read-only | Error patterns, last lines before a container exit |
+| Kubernetes agent | LLM agent service (A2A), read-only | Pod and container state, last exit reason, restarts, events, rollouts |
+| Change agent | LLM agent service (A2A), read-only | Deploys, GitOps syncs, config and flag changes in the recent window |
+| Critic | LLM agent service (A2A), no tools | Compares findings, checks evidence, matches runbooks, ranks causes or asks for another round |
 | Human gate | LangGraph `interrupt` plus Slack | Pauses the graph and asks the on-call to approve or reject one exact action |
 | Executor | Plain code plus narrow tools | Runs one pre-approved runbook step (rollback, scale, restart) in one namespace |
-| Verify | LLM plus metrics checks | Checks whether the symptom recovered, reopens the incident if not |
+| Verify | LLM agent service (A2A) plus metric checks | Checks whether the symptom recovered, reopens the incident if not |
 | Notifier | Plain code | Reads new events from the incident record and posts all Slack messages |
-| Tool gateway | agentgateway (Solo.io) plus a policy engine | Identity, role, scope and audit for every tool call |
+| agentgateway | agentgateway (Solo.io) plus a policy engine | The only gateway for every call, internal and external: A2A between supervisor and agents, MCP to tools, LLM calls, HTTP in and out, and TCP to Postgres and Redis. Identity, role, scope and audit on each. |
 | Incident record | Postgres, append-only | The permanent history of the incident |
 | Run job table | Postgres table (`run_jobs`) | Hands each new incident from Intake to a graph worker. Written in the same transaction as "incident opened". |
 | Checkpointer | Redis | The graph's internal save file, used to resume after a crash or an approval pause |
 
 ## End-to-end flow
 
+Every call in the steps below passes through agentgateway, whether it is internal or external ([doc 04](04-tool-gateway-and-permissions.md#one-gateway-for-all-communication)).
+
 1. **Platform emits signals.** App pods emit OTLP. The OTel Collector batches, samples and redacts, then writes to the telemetry stores. Alert rules (SLO burn, error rules) fire through Alertmanager.
-2. **Intake.** Alertmanager calls the Intake webhook. Intake verifies it, normalises the payload, checks the Redis semantic cache for a similar open incident, and either attaches the alert or creates a new incident ID. In one transaction it writes an "incident opened" event and a start-run job. A graph worker claims the job and starts the graph with the incident ID as the `thread_id`.
-3. **Supervisor plans.** It reads a snapshot of the record and fans out to the five specialists in parallel.
-4. **Specialists investigate.** Each is a small bounded loop: choose a query, read the result, decide. All tool calls go through the tool gateway. Each returns a typed finding, never raw data.
+2. **Intake.** Alertmanager calls the Intake webhook through agentgateway. Intake verifies it, normalises the payload, checks the Redis semantic cache for a similar open incident, and either attaches the alert or creates a new incident ID. In one transaction it writes an "incident opened" event and a start-run job. A graph worker claims the job and starts the graph with the incident ID as the `thread_id`.
+3. **Supervisor plans.** It reads a snapshot of the record and fans out to the five specialists in parallel, as A2A calls through agentgateway.
+4. **Specialists investigate.** Each is a small bounded loop: choose a query, read the result, decide. All tool calls are MCP calls through agentgateway. Each returns a typed finding, never raw data. Agents never call each other: agentgateway allows A2A calls only from the supervisor.
 5. **Supervisor commits.** It validates the findings and appends them to the incident record. A reducer merges parallel results under separate keys.
 6. **Critic reviews.** It either ranks causes or asks for one more evidence round (maximum 3).
 7. **Human gate.** If a fix is proposed, the graph pauses with `interrupt`. The Notifier posts an approval card in Slack. The on-call approves or rejects.
@@ -114,8 +116,9 @@ Keeping the edges deterministic means a confused or manipulated agent cannot ski
 | Piece | Suggested shape |
 |---|---|
 | Intake | Small Deployment behind a Service. Replies fast and hands work to the graph workers through the Postgres job table. |
-| Graph workers | Separate Deployment. Claim start-run jobs from Postgres. Stateless, can be killed at any time because state is in Redis. Interactions: [graph-workers/](graph-workers/README.md). |
+| Graph workers | Separate Deployment. Run the supervisor graph, the human gate and the Executor. Claim start-run jobs from Postgres. Stateless, can be killed at any time because state is in Redis. Interactions: [graph-workers/](graph-workers/README.md). |
+| Agent services | One Deployment per agent (five specialists, critic, Verify), each with its own ServiceAccount, serving A2A behind agentgateway. Stateless, scaled independently. |
 | Notifier | Small Deployment (or a worker in the same service) subscribed to the incident record. |
-| Tool gateway | Deployment in front of all tool backends. Agents can only reach the gateway (network policy). |
+| agentgateway | Several replicas across nodes, because every call depends on it. Every pod can reach only agentgateway, and every backend accepts traffic only from it (network policy). |
 | Redis | Managed or in-cluster with persistence on, plus a replica. Holds checkpoints and the semantic cache. |
 | Incident record | Postgres, outside Redis. Also holds the `run_jobs` table. |

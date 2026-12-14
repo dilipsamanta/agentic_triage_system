@@ -2,44 +2,56 @@
 
 Each section covers one component the graph workers talk to: the direction, what is exchanged, and what happens when it fails. Items marked **Proposed** are design suggestions that the other docs do not settle yet.
 
-## What each node inside a worker calls
+**Every connection a worker makes passes through agentgateway**, the only gateway in the system: A2A to the agents, MCP to tools, LLM calls, and TCP to Postgres and Redis ([doc 04](../04-tool-gateway-and-permissions.md#one-gateway-for-all-communication)). A worker pod can reach nothing else.
 
-The graph's nodes all run in the worker process. This is what each one reaches outside the pod.
+## What runs where
 
-| Node | Postgres | Redis | LLM | agentgateway |
-|---|---|---|---|---|
-| Supervisor | Reads the snapshot, **only writer** of events | Checkpoint (by LangGraph) | Routing | None |
-| Traces, Metrics, Logs, Kubernetes, Change agents | Read snapshot only | Checkpoint | Choosing queries, summarising | Read-only tools, scoped to the incident |
-| Critic | Read snapshot only | Checkpoint | Ranking causes | None (no tools) |
-| Human gate | None directly (the supervisor writes "approval requested") | Checkpoint, then `interrupt()` | None | None |
-| Executor | None directly | Checkpoint | None (plain code) | One approved write, with the approval token |
-| Verify | Read snapshot only | Checkpoint | Judging recovery | Read-only metric checks |
+The graph worker runs the supervisor graph. The LLM agents run as separate A2A services, and the supervisor calls them through agentgateway.
 
-LangGraph writes a checkpoint after every node, whichever node it is.
+| Part | Runs in | Postgres | Redis | LLM | Calls through agentgateway |
+|---|---|---|---|---|---|
+| Supervisor node | Graph worker | Reads the snapshot, **only writer** of events | Checkpoint (by LangGraph) | Routing | A2A to agents, LLM, TCP to Postgres and Redis |
+| Human gate node | Graph worker | None directly (the supervisor writes "approval requested") | Checkpoint, then `interrupt()` | None | None |
+| Executor node | Graph worker | None directly | Checkpoint | None (plain code) | MCP: one approved write, with the approval token |
+| Traces, Metrics, Logs, Kubernetes, Change agents | Own agent services | None (get the snapshot in the A2A task) | None | Choosing queries, summarising | LLM, MCP read-only tools scoped to the incident |
+| Critic | Own agent service | None (gets findings in the A2A task) | None | Ranking causes | LLM only (no tools) |
+| Verify | Own agent service | None (gets the snapshot in the A2A task) | None | Judging recovery | LLM, MCP read-only metric checks |
+
+LangGraph writes a checkpoint after every node in the worker. An A2A call to an agent is one step: its answer is checkpointed when it comes back. Agent services hold no state between calls.
 
 ## One incident, from a worker's point of view
 
 ```mermaid
 sequenceDiagram
-  participant PG as Postgres
   participant W as Graph worker
-  participant R as Redis
-  participant L as LLM provider
   participant AG as agentgateway
+  participant PG as Postgres
+  participant R as Redis
+  participant A as Agent service
+  participant L as LLM provider
+  participant T as Tools (MCP)
 
-  W->>PG: claim start-run job (SKIP LOCKED), set lease
-  W->>R: load checkpoint for thread_id (none on first run)
-  W->>PG: read incident snapshot
-  loop each node
-    W->>L: prompt (supervisor, specialist, critic or verify)
-    W->>AG: tool call (specialists, verify)
-    W->>PG: supervisor appends validated events
-    W->>R: save checkpoint
-    W->>PG: extend job lease
+  W->>AG: claim start-run job (TCP)
+  AG->>PG: SKIP LOCKED, set lease
+  W->>AG: load checkpoint (TCP)
+  AG->>R: thread_id (none on first run)
+  W->>AG: read incident snapshot (TCP)
+  AG->>PG: snapshot
+  loop each round
+    W->>AG: supervisor routing prompt (LLM route)
+    AG->>L: prompt
+    W->>AG: A2A task + snapshot to each chosen agent (parallel)
+    AG->>A: task (only the supervisor may call agents)
+    A->>AG: LLM prompts and MCP tool calls
+    AG->>L: prompt
+    AG->>T: scoped, audited tool call
+    A-->>W: typed finding (back through agentgateway)
+    W->>AG: append validated events, save checkpoint, extend lease
+    AG->>PG: events, lease
+    AG->>R: checkpoint
   end
-  W->>PG: human gate: "approval requested" event
-  W->>R: save checkpoint, interrupt()
-  W->>PG: mark job done (graph paused, no worker held)
+  W->>AG: "approval requested" event, checkpoint, interrupt()
+  W->>AG: mark job done (graph paused, no worker held)
 ```
 
 The resume after approval starts again at the top, from a `resume` job (section 6).
@@ -65,11 +77,11 @@ The table design, retries and dead jobs are in [intake-service/interactions.md](
 
 | | |
 |---|---|
-| Reads | A snapshot of the incident: the alert pointer, findings so far, hypotheses, human input. Every agent reads this, never the raw history. |
+| Reads | A snapshot of the incident: the alert pointer, findings so far, hypotheses, human input. The worker reads it and passes it to each agent inside the A2A task, so agents need no database access and never see the raw history. |
 | Writes | Only the supervisor node appends events: validated findings, hypotheses, "approval requested", allow and deny audit entries, "incident closed". |
 | Why one writer | One place to validate agent output and enforce caps. Agents cannot rewrite history ([doc 09](../09-decisions-and-tradeoffs.md), decision 2). |
 
-Workers hold the database credentials, but only the supervisor node's plain code uses the write path. No agent has a tool that writes to the record.
+Workers hold the database credentials and reach Postgres through agentgateway's TCP route. Only the supervisor node's plain code uses the write path. Agent services have no route to Postgres at all.
 
 **When it goes wrong**
 
@@ -92,11 +104,12 @@ Details, failure handling and the data layout are in [redis/interactions.md](../
 
 | | |
 |---|---|
-| Direction | Outbound HTTPS from the worker to the model API. |
-| Who calls | Supervisor (routing), the five specialists, the critic, and Verify. Intake, the Executor and the Notifier use no LLM. |
-| What is sent | The node's prompt, a snapshot summary and tool results. Never credentials. Tool output is marked as untrusted data, not instructions ([doc 04](../04-tool-gateway-and-permissions.md#defence-in-depth)). |
-| Credentials | Model API key in a Kubernetes Secret. The model never sees it. |
-| Provider and models | Not chosen yet ([doc 10](../10-assumptions-and-open-questions.md)). agentgateway can also route LLM traffic, which would put model calls under the same audit, but that is not decided. |
+| Direction | Outbound, through agentgateway's OpenAI-compatible LLM route, from the graph worker (supervisor) and from each agent service. |
+| Who calls | Supervisor (routing) in the worker. The five specialists, the critic and Verify in their own services. The Executor and the Notifier use no LLM. |
+| What is sent | The prompt, a snapshot summary and tool results. Never credentials. Tool output is marked as untrusted data, not instructions ([doc 04](../04-tool-gateway-and-permissions.md#defence-in-depth)). |
+| Credentials | The model API key is held by agentgateway, so neither workers nor agents see it. |
+| Audit and limits | agentgateway logs every model call per agent, so token use and cost per agent and per incident come from one place. |
+| Provider and models | Not chosen yet ([doc 10](../10-assumptions-and-open-questions.md)). |
 
 **When it goes wrong**
 
@@ -104,29 +117,28 @@ Details, failure handling and the data layout are in [redis/interactions.md](../
 - **Malformed output:** one repair attempt, then the step is marked failed.
 - **Budget reached** (tokens, dollars, steps or minutes): stop and hand to the on-call.
 
-## 5. Tool gateway (agentgateway)
+## 5. agentgateway: agents and tools
+
+agentgateway carries every connection the workers make (sections 1 to 4 too). This section covers the two kinds that are specific to the agents: agent to agent (A2A) and agent to tool (MCP).
 
 | | |
 |---|---|
-| Direction | Outbound MCP calls from the worker to agentgateway. Workers cannot reach any tool backend directly. |
-| Read calls | The five specialists and Verify: trace, metric and log queries, Kubernetes get, list and events, deploy history. Scoped to the incident's namespace, service and time window. |
-| Write calls | Only the Executor: one pre-approved runbook step (rollback, scale or restart), carrying the approval token for that exact action. |
+| Agent to agent (A2A) | The supervisor in the worker sends each chosen agent a task and the snapshot. agentgateway allows A2A calls only from the graph workers to an agent, never from one agent to another. That enforces the supervisor pattern in the network, not only in code. |
+| Read tool calls (MCP) | The five specialists and Verify: trace, metric and log queries, Kubernetes get, list and events, deploy history. Scoped to the incident's namespace, service and time window. |
+| Write tool calls (MCP) | Only the Executor, in the worker: one pre-approved runbook step (rollback, scale or restart), carrying the approval token for that exact action. |
 | What the gateway checks | Identity, role, scope, approval token and audit on every call ([doc 04](../04-tool-gateway-and-permissions.md)). |
 
-### How the calling agent is identified (Proposed)
+### How the calling agent is identified
 
-All agents share one worker pod, so the pod's identity cannot say which agent is calling. Proposed:
+Each agent runs as its own service with its own Kubernetes ServiceAccount, so agentgateway knows from the workload identity exactly which agent is calling. It applies that agent's tool allowlist and scope. The graph workers have their own identity, which is the only one allowed to make A2A calls and the Executor's write calls. No agent can call as another, and no model sees or chooses an identity.
 
-1. The worker pod proves it is a graph worker with its workload identity (its Kubernetes ServiceAccount, or mTLS through the service mesh).
-2. The worker's plain-code tool wrapper, not the model, adds a short-lived signed token to every call. The token names the agent role and the incident ID.
-3. agentgateway checks both, then applies that agent's allowlist and scope.
-4. The per-agent ServiceAccounts in [doc 04](../04-tool-gateway-and-permissions.md#defence-in-depth) are the credentials the **gateway** uses toward Kubernetes for each agent role. The worker pod never holds them.
-
-The model never sees or chooses the token, so a manipulated prompt cannot make the Logs agent call as the Executor.
+The per-agent ServiceAccounts with Kubernetes RBAC in [doc 04](../04-tool-gateway-and-permissions.md#defence-in-depth) are the credentials agentgateway uses toward the Kubernetes API for each agent role.
 
 **When it goes wrong**
 
-- **Gateway or policy engine unreachable:** fail closed. The call is denied, recorded, and the specialist reports what it could not check.
+- **agentgateway down:** every call stops, because it is the only path. Jobs wait in Postgres. The platform's own alert pages a human directly, not through agentgateway ([doc 05](../05-failure-handling-and-loops.md)).
+- **An agent service down or slow:** the A2A call fails or times out. The specialist is skipped and noted, and the others still report.
+- **Policy engine unreachable:** fail closed. The call is denied, recorded, and the specialist reports what it could not check.
 - **Denied call:** the denial is logged to the record and counted. A specialist that is blocked is skipped and noted. The others still report.
 - **Kill switch on:** the gateway and the Executor refuse writes. Specialists keep investigating read-only ([doc 05](../05-failure-handling-and-loops.md#kill-switch)).
 
@@ -167,9 +179,10 @@ The docs say every cap and failure ends in a page but do not name who pages. **P
 | Piece | Use |
 |---|---|
 | Deployment | Several replicas. Any replica can run any incident. Scale on the count of `queued` jobs. |
-| ServiceAccount | The worker's workload identity toward agentgateway, Postgres and Redis. It has no Kubernetes RBAC for tool actions: those go through the gateway. |
-| Secrets | Postgres and Redis credentials, the LLM API key, and the key that signs per-call agent tokens. |
-| Network policy | Egress only to agentgateway, Postgres, Redis, the LLM provider and the OTel Collector. No ingress needed: workers pull work, nothing calls them. |
+| Agent services | One Deployment per agent (five specialists, critic, Verify), each with its own ServiceAccount. Stateless, scaled on their own. Ingress only from agentgateway. |
+| ServiceAccount | The worker's workload identity toward agentgateway. It is the only identity allowed to call agents over A2A and to make the Executor's write call. It has no Kubernetes RBAC for tool actions. |
+| Secrets | Postgres and Redis credentials. The LLM key lives in agentgateway. |
+| Network policy | Egress only to agentgateway. Postgres, Redis, the agents, the LLM provider, the tools and the OTel Collector are all reached through it. No ingress needed: workers pull work, nothing calls them. |
 | Shutdown | A termination grace period long enough to save a checkpoint and release the job (section 1). |
 
 ## 9. OTel Collector

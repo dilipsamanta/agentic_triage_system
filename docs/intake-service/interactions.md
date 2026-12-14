@@ -1,6 +1,6 @@
 # Intake interactions
 
-Each section covers one component Intake talks to: the direction, what is exchanged, and what Intake does when that component fails. Items marked **Proposed** are design suggestions that the other docs do not settle yet.
+Each section covers one component Intake talks to: the direction, what is exchanged, and what Intake does when that component fails. Every one of these connections passes through agentgateway, the only gateway in the system. The sections describe the logical exchange. agentgateway adds identity checks, allow rules and audit on each hop ([doc 04](../04-tool-gateway-and-permissions.md#one-gateway-for-all-communication)). Items marked **Proposed** are design suggestions that the other docs do not settle yet.
 
 For what Intake decides (dedupe rules, incident ID, guards against wrong merges), see [07. Intake and deduplication](../07-intake-and-deduplication.md).
 
@@ -75,10 +75,10 @@ Example of the parts Intake uses (values are made up):
 | | |
 |---|---|
 | Model | OpenAI `text-embedding-3-small`, default 1536 dimensions. |
-| Direction | Outbound HTTPS call to the OpenAI embeddings API, request and response. |
+| Direction | Outbound call to the OpenAI embeddings API through agentgateway's OpenAI-compatible LLM route, request and response. |
 | What is sent | Short alert text: alert name, summary and key labels. No logs or telemetry. |
 | What comes back | One vector of 1536 numbers. |
-| Credentials | OpenAI API key in a Kubernetes Secret (see section 7). |
+| Credentials | The OpenAI API key is held by agentgateway, so Intake never sees it. If the deployed version cannot hold it, it goes in a Kubernetes Secret (see section 7). |
 
 **Why this model**
 
@@ -178,8 +178,8 @@ This keeps Intake fast and means one Slack outage cannot block alert intake.
 | Piece | Use |
 |---|---|
 | Deployment and Service | Small Deployment behind a Service. More than one replica is safe because the database unique key handles races. |
-| Secret | Holds the webhook shared secret (or mTLS certificates) and the OpenAI API key. |
-| Network policy | **Proposed:** allow ingress only from Alertmanager, and egress only to the OpenAI API, Redis, Postgres and the OTel Collector. |
+| Secret | Holds the webhook shared secret (or mTLS certificates). The OpenAI API key lives in agentgateway. |
+| Network policy | Ingress only from agentgateway, and egress only to agentgateway. Alertmanager, OpenAI, Redis, Postgres and the OTel Collector are all reached through it ([doc 04](../04-tool-gateway-and-permissions.md#one-gateway-for-all-communication)). |
 
 ## 8. OTel Collector (Intake's own telemetry)
 

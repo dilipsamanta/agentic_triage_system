@@ -17,7 +17,9 @@ Assume every call can fail, hang or return something wrong. Assume every loop ca
 | Redis down | Checkpoints and the semantic cache are unavailable. Intake falls back to the database unique key. Start-run jobs wait in the Postgres job table. If Redis stays down, escalate to a human. |
 | Postgres down | Intake cannot record alerts and returns an error, so Alertmanager retries. No run starts for an unrecorded incident. |
 | Slack down or rate-limited | Notifier queues per channel (about one message per second) and keys by event ID, so a retry never posts twice. Page the on-call through the paging tool. |
-| Tool gateway or policy engine unreachable | Fail closed. Deny the call. |
+| Policy engine unreachable | Fail closed. agentgateway denies the call. |
+| agentgateway down | Every call stops, because it is the only path between components. Run several replicas across nodes. The platform's own Alertmanager rule pages a human directly, not through agentgateway. Alerts that arrive meanwhile are retried by Alertmanager. |
+| An agent service down | The supervisor's A2A call fails. The specialist is skipped and noted, like any blocked specialist. |
 | Approval expires or is rejected | The action is not run. The record notes it. The on-call can ask for a new proposal. |
 | Action fails or makes things worse | Verify detects no recovery, reopens (max 2) or escalates. Rollback is always part of the proposal. |
 | Anything unexpected | Escalate to the on-call with the record attached. |

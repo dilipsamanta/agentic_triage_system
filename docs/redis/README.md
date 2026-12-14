@@ -15,12 +15,15 @@ Nothing in Redis is the permanent record. The incident record and the run job ta
 
 ```mermaid
 flowchart LR
-  IN["Intake service"] <-->|"semantic cache: vector search, store alert vectors (TTL)"| R[("Redis 8+: JSON, Query Engine, vector search")]
-  GW["Graph workers (LangGraph RedisSaver)"] <-->|"checkpoints: save after every step, load on resume"| R
+  IN["Intake service"] <-->|"semantic cache: vector search, store alert vectors (TTL)"| AG{{"agentgateway (TCP route)"}}
+  GW["Graph workers (LangGraph RedisSaver)"] <-->|"checkpoints: save after every step, load on resume"| AG
+  MON["Redis exporter"] <-->|"metrics scrape"| AG
+  AG <--> R[("Redis 8+: JSON, Query Engine, vector search")]
   R -->|"replication"| REP[("Replica")]
   K8S["Kubernetes: Secret, volume, network policy"] -.-> R
-  R -.->|"metrics"| MON["Redis exporter and OTel Collector"]
 ```
+
+Every client reaches Redis through a TCP route on agentgateway, the only gateway in the system ([doc 04](../04-tool-gateway-and-permissions.md#one-gateway-for-all-communication)). Redis accepts connections only from agentgateway. A TCP route works at layer 4: the gateway allows or denies each client by identity and logs the connection, but it does not see individual commands, so the Redis users and their key permissions still matter.
 
 ## Summary of interactions
 
@@ -35,7 +38,7 @@ flowchart LR
 
 ## What does not talk to Redis
 
-- **Specialist agents, critic, supervisor code, Executor.** They run inside the graph workers but never call Redis themselves. LangGraph saves their state through the checkpointer.
-- **Tool gateway and tool backends.** Redis is not a tool. Agents cannot query it.
+- **Agent services (specialists, critic, Verify).** They hold no state and have no route to Redis. The supervisor graph in the graph workers checkpoints their results.
+- **Tool backends.** Redis is not an MCP tool. agentgateway gives no agent a route to it.
 - **Notifier and Slack.** They read the incident record in Postgres, never checkpoints.
 - **Postgres.** There is no sync between the two. Each holds different data, keyed by the same incident ID.
