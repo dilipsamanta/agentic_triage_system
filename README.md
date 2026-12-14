@@ -64,11 +64,7 @@ flowchart LR
   Slack <--> Gate
 ```
 
-## Legend
-
-- Peach in the original whiteboard means "can change production": the Human gate, the Executor and the step that resumes the graph after approval.
-- Blue means the shared state: the incident record.
-- Dashed arrows are capped loops.
+Dashed arrows are capped loops. The full whiteboard, with its colour legend, is in [docs/high-level-diagram.md](docs/high-level-diagram.md).
 
 ## Technology assumptions
 
@@ -84,5 +80,3 @@ flowchart LR
 | Paging | Existing paging tool in parallel with Slack | Assumption |
 
 See [docs/10-assumptions-and-open-questions.md](docs/10-assumptions-and-open-questions.md) for every number and tool that is still an assumption.
-
-See also: [high-level-diagram.md](high-level-diagram.md), the whiteboard exported as an SVG.
