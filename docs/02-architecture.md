@@ -20,7 +20,7 @@ agentgateway sits in the middle as three deployments: edge for traffic coming in
 | Change agent | LLM agent service (A2A), read-only | Deploys, GitOps syncs, config and flag changes in the recent window |
 | Critic | LLM agent service (A2A), no tools | Compares findings, checks evidence, matches runbooks, ranks causes or asks for another round |
 | Human gate | LangGraph `interrupt` plus Slack | Pauses the graph and asks the on-call to approve or reject one exact action |
-| Executor | Plain code plus narrow tools | Runs one pre-approved runbook step (rollback, scale, restart) in one namespace |
+| Executor | Plain code plus narrow tools | Runs one pre-approved runbook step (rollback, scale, restart) in one namespace. Details: [executor/](executor/README.md). |
 | Verify | LLM agent service (A2A) plus metric checks | Checks whether the symptom recovered, reopens the incident if not |
 | Notifier | Plain code | Reads new events from the incident record and posts all Slack messages |
 | Approval endpoint | Plain code | Receives Slack button clicks, checks the signature, the on-call group and the expiry, and records the decision with a resume job. Details: [approval-endpoint/](approval-endpoint/README.md). |

@@ -124,7 +124,7 @@ This section covers the agentgateway internal deployment, which carries the two 
 |---|---|
 | Agent to agent (A2A) | The supervisor in the worker sends each chosen agent a task and the snapshot. The internal gateway allows A2A calls only from the graph workers to an agent, never from one agent to another. That enforces the supervisor pattern in the network, not only in code. |
 | Read tool calls (MCP) | The five specialists and Verify: trace, metric and log queries, Kubernetes get, list and events, deploy history. Scoped to the incident's namespace, service and time window. |
-| Write tool calls (MCP) | Only the Executor, in the worker: one pre-approved runbook step (rollback, scale or restart), carrying the approval token for that exact action. |
+| Write tool calls (MCP) | Only the Executor, in the worker: one pre-approved runbook step (rollback, scale or restart), carrying the approval token for that exact action ([executor/](../executor/README.md)). |
 | What the gateway checks | Identity, role, scope, approval token and audit on every call ([doc 04](../04-tool-gateway-and-permissions.md)). |
 
 ### How the calling agent is identified

@@ -29,7 +29,7 @@ Assume every call can fail, hang or return something wrong. Assume every loop ca
 
 ## Kill switch
 
-A single switch pauses all executors. It is a flag checked by the internal agentgateway and the Executor. Specialists can keep investigating read-only.
+A single switch pauses all executors. It is a flag checked by the internal agentgateway and the Executor ([executor/](executor/interactions.md#5-kill-switch)). Specialists can keep investigating read-only.
 
 ## Loops and caps
 
