@@ -20,7 +20,7 @@ Assume every call can fail, hang or return something wrong. Assume every loop ca
 | Policy engine unreachable | Fail closed. agentgateway denies the call. |
 | agentgateway edge down | New alerts and Slack clicks cannot get in. Alertmanager retries the webhook, and its direct route to the paging tool still pages humans for critical alerts. Running triage continues. |
 | agentgateway internal down | Agent and tool calls stop. Runs pause or escalate. Jobs, checkpoints and the record are unaffected, because they do not use the gateway. |
-| agentgateway egress down | Model calls, Slack posts and pages from the Notifier stop. Intake falls back to the exact dedupe key. Events wait in the record and are posted when egress returns. |
+| agentgateway egress down | Model calls and the Notifier's Slack posts stop. Intake falls back to the exact dedupe key. Events wait in the record and are posted when egress returns. |
 | A bad gateway config or version reaches every replica | Changes go to one deployment first, so at most one is affected. Roll back to the last known-good config. The platform's own Alertmanager rule on each gateway's health pages a human directly, not through agentgateway. |
 | An agent service down | The supervisor's A2A call fails. The specialist is skipped and noted, like any blocked specialist. |
 | Approval expires or is rejected | The action is not run. The record notes it. The on-call can ask for a new proposal. |

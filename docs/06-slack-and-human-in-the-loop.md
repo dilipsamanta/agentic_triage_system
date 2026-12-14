@@ -5,7 +5,7 @@ The on-call engineer stays informed and in control through Slack. The notifier i
 ## Updates out
 
 1. A step, evidence item or approval request is written to the incident record.
-2. The **Notifier** (plain code) subscribes to new events.
+2. The **Notifier** (plain code) subscribes to new events. How it reads them and delivers them in order is in [notifier/](notifier/README.md).
 3. It posts with the Slack Web API (`chat.postMessage` and `chat.update`).
 4. The post lands in the incident's channel, `#inc-<id>`.
 

@@ -169,7 +169,7 @@ The `run_jobs` table is work bookkeeping, not part of the incident record. Worke
 
 ## 6. Notifier and Slack (indirect)
 
-Intake does not call either one. The Notifier reads new events from the incident record. When it sees "incident opened", it creates the Slack incident channel and posts the first summary. When it sees "alert attached", it posts an update ([doc 06](../06-slack-and-human-in-the-loop.md)).
+Intake does not call either one. The Notifier reads new events from the incident record. When it sees "incident opened", it creates the Slack incident channel and posts the first summary. When it sees "alert attached", it posts an update ([doc 06](../06-slack-and-human-in-the-loop.md), [notifier/](../notifier/README.md)).
 
 This keeps Intake fast and means one Slack outage cannot block alert intake.
 

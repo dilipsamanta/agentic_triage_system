@@ -18,7 +18,7 @@ It runs as **three separate deployments that share one set of policies**, so a f
 |---|---|---|
 | **Edge** (inbound) | Alertmanager to Intake, Slack button clicks to the approval endpoint | HTTPS, HTTP routes |
 | **Internal** | Supervisor to the specialists, critic and Verify. Specialists, Verify and the Executor to the telemetry stores, Kubernetes API, deploy history and runbook steps. | A2A (Agent-to-Agent protocol) and MCP |
-| **Egress** (outbound) | Intake to OpenAI embeddings, the supervisor and agents to the LLM provider, the Notifier to the Slack API and the paging tool | HTTPS. Model calls use agentgateway's OpenAI-compatible LLM routes. |
+| **Egress** (outbound) | Intake to OpenAI embeddings, the supervisor and agents to the LLM provider, the Notifier to the Slack API | HTTPS. Model calls use agentgateway's OpenAI-compatible LLM routes. |
 
 The three deployments run the same agentgateway version, take their routes and rules from one config repository, and ask the same policy engine. They differ only in which routes each one serves.
 
@@ -79,7 +79,7 @@ On every call it checks:
 | Critic | None | Reads the incident record only | Incident |
 | Supervisor | Incident record | Only writer | Incident |
 | Executor | Pre-approved runbook steps: rollback, scale, restart | Write, only after approval | One namespace, no shell, no `exec` |
-| Notifier | Slack Web API, paging tool | Post and edit messages, send pages | Incident channel |
+| Notifier | Slack Web API | Post and edit messages | Incident channel |
 | Supervisor (graph workers) | A2A calls to the specialists, critic and Verify | Call only | Incident |
 | Any agent | A2A calls to another agent | Denied | None |
 

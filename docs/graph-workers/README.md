@@ -29,7 +29,7 @@ flowchart LR
   AGT -->|"model calls"| AE
   AE <-->|"4. LLM route"| LLM["LLM provider"]
   AP["Approval endpoint (from Slack)"] -.->|"6. approval or hint, as a resume job in Postgres"| PG
-  PG -.->|"7. new events (read by Notifier, not workers)"| N["Notifier: Slack, paging"]
+  PG -.->|"7. new events (read by Notifier, not workers)"| N["Notifier: Slack"]
 ```
 
 Solid arrows are calls. Agent, tool and model calls go through agentgateway; data stores and telemetry are direct. Dotted arrows are indirect: workers never call Slack, the paging tool or the approval endpoint. They meet through events and jobs in Postgres.
@@ -44,21 +44,21 @@ Solid arrows are calls. Agent, tool and model calls go through agentgateway; dat
 | 4 | LLM provider | Outbound, LLM route through agentgateway egress | Supervisor routing (the agents make their own model calls) | [LLM provider](interactions.md#4-llm-provider) |
 | 5 | Agent services and tools | A2A and MCP through agentgateway internal | Ask the agents for findings. The Executor's one approved write. | [Agents and tools](interactions.md#5-agentgateway-agents-and-tools) |
 | 6 | Approval endpoint | Indirect, through Postgres | Brings the on-call's approval, rejection or hint back into a paused graph | [Approvals and human input](interactions.md#6-approvals-and-human-input-indirect) |
-| 7 | Notifier and paging | Indirect, through the incident record | Every event the supervisor writes becomes a Slack update or a page | [Notifier and paging](interactions.md#7-notifier-and-paging-indirect) |
+| 7 | Notifier | Indirect, through the incident record | Every event the supervisor writes becomes a Slack update | [Notifier](interactions.md#7-notifier-indirect) |
 | 8 | Kubernetes | Platform | Runs the workers and agent services, gives each its own identity, limits each pod's network paths | [Kubernetes](interactions.md#8-kubernetes) |
 | 9 | OTel Collector | Outbound, direct | Worker health and a trace of every graph run | [OTel Collector](interactions.md#9-otel-collector) |
 
 ## What the workers do not talk to
 
 - **Agents, tools or outside services directly.** Those are reached only through agentgateway. The network policy enforces this.
-- **Slack and the paging tool.** All messages and pages come from the Notifier, so an agent cannot skip or soften an update.
+- **Slack and the paging tool.** All Slack messages come from the Notifier, so an agent cannot skip or soften an update. Who pages is open.
 - **Intake and Alertmanager.** Workers only see the job Intake left and the events in the record.
 - **Redis semantic cache search.** Workers only delete an incident's cache entries at close. Matching alerts is Intake's job.
 
 ## Open questions
 
 1. **How a resume reaches a worker.** Doc 06 says the approval reaches the approval endpoint and the graph resumes, but not how. The proposal is a `resume` job in `run_jobs` ([interactions.md](interactions.md#6-approvals-and-human-input-indirect)).
-2. **Who calls the paging tool.** The docs say every cap or failure ends in a page, but name no component that pages. The proposal is the Notifier, reading an "escalated" event ([interactions.md](interactions.md#7-notifier-and-paging-indirect)).
+2. **Who calls the paging tool.** The docs say every cap or failure ends in a page, but name no component that pages. Left open: for now the Notifier only posts to Slack ([notifier/interactions.md](../notifier/interactions.md#5-paging-open-question)).
 3. **LLM provider and models per agent.** Not chosen yet ([doc 10](../10-assumptions-and-open-questions.md)).
 4. **Where runbooks live** and how the critic, which has no tools, gets them ([doc 10](../10-assumptions-and-open-questions.md)).
 5. **Where the kill switch flag is stored.** [Doc 05](../05-failure-handling-and-loops.md#kill-switch) says agentgateway and the Executor check it, but not where it lives.

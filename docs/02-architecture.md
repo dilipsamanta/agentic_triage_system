@@ -118,7 +118,7 @@ Keeping the edges deterministic means a confused or manipulated agent cannot ski
 | Intake | Small Deployment behind a Service. Replies fast and hands work to the graph workers through the Postgres job table. |
 | Graph workers | Separate Deployment. Run the supervisor graph, the human gate and the Executor. Claim start-run jobs from Postgres. Stateless, can be killed at any time because state is in Redis. Interactions: [graph-workers/](graph-workers/README.md). |
 | Agent services | One Deployment per agent (five specialists, critic, Verify), each with its own ServiceAccount, serving A2A behind agentgateway. Stateless, scaled independently. |
-| Notifier | Small Deployment (or a worker in the same service) subscribed to the incident record. |
+| Notifier | Small Deployment (2 replicas proposed) that reads new events from the incident record and posts to Slack through agentgateway egress. It does not page for now. Interactions: [notifier/](notifier/README.md). |
 | agentgateway | Three Deployments (edge, internal, egress), each with at least 3 replicas across zones, a PodDisruptionBudget and autoscaling. Config changes are validated in CI and rolled out one deployment at a time. Agents and tools accept traffic only from the internal gateway; outside calls leave only through egress (network policy). |
 | Redis | Managed or in-cluster with persistence on, plus a replica. Holds checkpoints and the semantic cache. |
 | Incident record | Postgres, outside Redis. Also holds the `run_jobs` table. |

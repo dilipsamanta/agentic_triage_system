@@ -161,7 +161,7 @@ This needs `run_jobs` to allow more than one job per incident (one start, then a
 - **Approval arrives after expiry:** the endpoint rejects it and no job is written ([doc 05](../05-failure-handling-and-loops.md)).
 - **Two clicks:** the second finds the action already decided and writes nothing.
 
-## 7. Notifier and paging (indirect)
+## 7. Notifier (indirect)
 
 Workers never call Slack or the paging tool. The supervisor writes an event, and the Notifier reacts to it ([doc 06](../06-slack-and-human-in-the-loop.md)).
 
@@ -169,10 +169,10 @@ Workers never call Slack or the paging tool. The supervisor writes an event, and
 |---|---|
 | Finding, hypothesis, step | Thread reply in the incident's Slack channel |
 | "Approval requested" | Approval card with Approve and Reject buttons |
-| "Escalated" (cap reached, budget spent, failure, rejection) | Slack update, and **Proposed:** a page through the paging tool |
+| "Escalated" (cap reached, budget spent, failure, rejection) | Slack update. Whether it also pages is open. |
 | "Incident closed" | Final summary, channel archived |
 
-The docs say every cap and failure ends in a page but do not name who pages. **Proposed:** the Notifier, because it already turns every event into an outside message.
+The docs say every cap and failure ends in a page but do not name who pages. That stays open: for now the Notifier only posts to Slack ([notifier/interactions.md](../notifier/interactions.md#5-paging-open-question)).
 
 ## 8. Kubernetes
 
