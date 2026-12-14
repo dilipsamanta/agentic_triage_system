@@ -10,6 +10,7 @@ The graph itself (nodes, edges, caps) is described in [02. Architecture](../02-a
 |---|---|
 | [supervisor-pattern.md](supervisor-pattern.md) | The supervisor design pattern the graph follows, with an expanded diagram across the worker pods and agent services |
 | [interactions.md](interactions.md) | Each component the workers talk to: direction, what is exchanged, and what happens when it fails |
+| [supervisor/](supervisor/README.md) | The supervisor node: the start of every run, plans rounds, validates and records, enforces caps |
 | [critic/](critic/README.md) | The critic agent: reviews findings, ranks causes, matches runbooks, or asks for another round |
 | [verify/](verify/README.md) | The Verify agent: checks whether the symptom recovered after an approved step |
 

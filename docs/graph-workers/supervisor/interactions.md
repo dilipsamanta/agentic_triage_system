@@ -1,0 +1,175 @@
+# Supervisor interactions
+
+Each section covers one component the supervisor node talks to: the direction, what is exchanged, and what happens when it fails. Items marked **Proposed** are design suggestions that the other docs do not settle yet.
+
+The supervisor is a node in the LangGraph graph, running inside the graph worker pod. It is the entry node: every run, resume and verify step starts with it. Its calls to agents go over A2A through **agentgateway internal**, its model calls through **agentgateway egress**, and it reads and writes Postgres and Redis directly over mutual TLS ([doc 04](../../04-tool-gateway-and-permissions.md#one-gateway-product-three-deployments)).
+
+## What is a model call and what is plain code
+
+The supervisor is part LLM, part plain code. The split decides what an injected alert or a confused model can and cannot do.
+
+| LLM (through agentgateway egress) | Plain code |
+|---|---|
+| Plan a round: which specialists to ask, and the exact question for each | Build the snapshot for each task |
+| Choose follow-up questions when the critic asks for more evidence | Validate every returned finding and review against its schema |
+| | Append events to the incident record (the only graph writer) |
+| | Count rounds, retries and budget, and stop at every cap |
+| | Look up candidate runbooks and check a proposed action against the catalog |
+| | Enter the fixed path: human gate, Executor, Verify |
+| | Close, reopen or escalate on Verify's verdict |
+
+**Proposed:** the model's plan is itself validated. It may only name known specialists, the incident's own namespace, service and time window, and at most the round's limits. A plan outside that is replaced by the default plan for the alert type (section 4).
+
+## One round, from the supervisor's point of view
+
+```mermaid
+sequenceDiagram
+  participant J as run_jobs (Postgres)
+  participant S as Supervisor node
+  participant PG as Incident record (Postgres)
+  participant R as Redis
+  participant AE as agentgateway egress
+  participant AI as agentgateway internal
+  participant SP as Specialists
+  participant C as Critic
+
+  J->>S: worker claimed a start, resume or verify job
+  S->>R: load checkpoint (thread_id = incident ID)
+  S->>PG: read snapshot and new human input
+  S->>AE: LLM: plan the round
+  S->>AI: A2A: one task per chosen specialist, in parallel (Send)
+  AI->>SP: tasks
+  SP-->>S: typed findings
+  S->>S: validate, count, check budget
+  S->>PG: append valid findings
+  S->>AI: A2A: findings to the critic
+  AI->>C: task
+  C-->>S: typed review
+  S->>PG: append "hypothesis ranking"
+  S->>S: rank + action: human gate / more evidence: next round / else: escalate
+  S->>R: checkpoint after every step (LangGraph)
+```
+
+## 1. Graph worker runtime and run_jobs
+
+| | |
+|---|---|
+| How it starts | A worker claims a job from `run_jobs` and invokes the graph for the incident ID. The supervisor is the first node ([graph-workers/interactions.md](../interactions.md#1-postgres-job-table)). |
+| Job kinds | `start` from Intake. **Proposed:** `resume` from the approval endpoint ([approval-endpoint](../../approval-endpoint/interactions.md#2-postgres-incident-record-and-run_jobs-read-and-write)) and `verify` from the supervisor itself (section 8). |
+| What it writes to `run_jobs` | Only the delayed `verify` job. The worker runtime, not the supervisor, extends the lease and marks jobs done. |
+
+## 2. Postgres: incident record
+
+The incident record is the append-only event log per incident, stored in Postgres ([doc 03](../../03-state-and-checkpointing.md#incident-record)). The supervisor writes every event the graph produces. Intake and the approval endpoint write only their own event types.
+
+| | |
+|---|---|
+| Direction | Read and write, direct over mutual TLS with the graph worker's database user. |
+| Reads | A snapshot: alert pointer, committed findings, earlier rankings, the action history and human input (hints, pause, take over). |
+| Writes | Every event the graph produces: plan, findings, tool audit entries, hypothesis ranking, "approval requested", "action started" and "action executed" (from the Executor), verification result, budget used, cap reached, escalation, incident closed ([doc 03](../../03-state-and-checkpointing.md)). |
+| Why one writer | One place to validate agent output and enforce caps. Agents cannot write or rewrite history ([doc 09](../../09-decisions-and-tradeoffs.md), decision 2). Intake and the approval endpoint write only their own event types. |
+| Idempotency | Each event has an idempotency key, so a retried step never records twice. |
+
+**Human input each round.** **Proposed:** before planning, the supervisor reads human events written since its last step. A pause stops the run at a safe point. A take over or close ends it. A hint goes into the next plan and the critic's task ([approval-endpoint](../../approval-endpoint/README.md#open-questions), question 6).
+
+**When it goes wrong**
+
+- **Postgres down:** a failed write stops the step. The checkpoint is not advanced past an event that was not recorded, so the retry writes it again.
+
+## 3. Redis: checkpoints
+
+| | |
+|---|---|
+| Who calls | LangGraph's `RedisSaver`, not the supervisor's own code. It saves the graph state after every node and loads it on start, takeover, resume and verify ([redis/interactions.md](../../redis/interactions.md#2-graph-workers-checkpoints)). |
+| What the supervisor keeps in state | Summaries and IDs only: findings per specialist (one key each, merged by a reducer), hypotheses, `rounds_used`, verify retries, budget, the proposed action. Never telemetry ([doc 03](../../03-state-and-checkpointing.md#graph-state-and-reducers)). |
+| Why counters live here | A restart loads the counters with the state, so no crash can reset a cap. |
+
+**When it goes wrong**
+
+- **Redis down:** the graph cannot load or save, so the job waits in Postgres.
+
+## 4. LLM provider, through agentgateway egress
+
+| | |
+|---|---|
+| Used for | Planning each round, and turning the critic's evidence requests into specialist tasks. Nothing else. |
+| What is sent | The snapshot summary and the request. Finding text is untrusted data, never instructions ([doc 04](../../04-tool-gateway-and-permissions.md#defence-in-depth)). |
+| Audit and cost | The egress gateway logs every call against the supervisor and the incident. Tokens and cost count against the incident budget. |
+
+**When it goes wrong**
+
+- **Provider outage:** fall back to a second model ([doc 05](../../05-failure-handling-and-loops.md)). **Proposed:** if that fails too, use a fixed default plan per alert type (for example, all five specialists over the alert's window). The rest of the supervisor is plain code and keeps working.
+- **Plan outside the allowed set:** replaced by the default plan, and counted.
+
+## 5. Specialists, through agentgateway internal
+
+| | |
+|---|---|
+| Direction | Outbound A2A, in parallel through LangGraph `Send`. Only the graph worker's identity may call agents ([doc 04](../../04-tool-gateway-and-permissions.md#permission-matrix)). |
+| Task | What to check, for which service, namespace and time window, plus the snapshot. Never the raw history or other agents' raw output ([supervisor-pattern.md](../supervisor-pattern.md#the-contract-between-supervisor-and-workers)). |
+| Result | A typed finding per specialist, stored under its own key so parallel results never overwrite each other. |
+| Validation | Schema check, one repair attempt, then recorded as failed. Evidence must carry query references. |
+
+**When it goes wrong**
+
+- **A specialist is down, slow or blocked:** it is skipped and recorded as "not checked". The others still report. The critic sees the gap.
+
+## 6. Critic, through agentgateway internal
+
+| | |
+|---|---|
+| Task | All findings, earlier rankings, human hints, the round number and rounds left, and candidate runbooks ([critic/interactions.md](../critic/interactions.md#1-supervisor-through-agentgateway-internal)). |
+| Checks on the review | Every cited finding ID exists. A proposed action is a catalog step from a candidate runbook, within bounds. Anything else is dropped before it reaches a human. |
+| Who decides | The supervisor decides whether there is another round. The critic can only ask. On the cap (3 rounds), it ranks what exists and hands to the on-call ([doc 05](../../05-failure-handling-and-loops.md#loops-and-caps)). |
+
+**Runbook lookup.** **Proposed:** the supervisor's plain code finds candidate runbooks for the incident's service and alert, because the critic has no tools ([critic/interactions.md](../critic/interactions.md#3-runbooks)). Where runbooks live is not decided ([doc 10](../../10-assumptions-and-open-questions.md), question 8).
+
+**When it goes wrong**
+
+- **Critic down or malformed review:** escalate with the findings unranked. No action is proposed without a review.
+
+## 7. Human gate and Executor (inside the pod)
+
+These are the next nodes on the fixed path, not services. The supervisor only decides when to enter it.
+
+| Step | What the supervisor does |
+|---|---|
+| Before the gate | Writes "approval requested" with the exact action, evidence, blast radius, undo, a new action ID and the expiry (15 minutes assumed). The Notifier turns it into the approval card. |
+| Gate | `interrupt()`. The worker marks the job done and holds nothing until a `resume` job arrives. |
+| After approval | Passes the "approved" event and its token to the Executor unchanged ([executor/interactions.md](../../executor/interactions.md#1-graph-worker-input-and-output)). |
+| After rejection | Records it and hands to the on-call. It does not propose the same action again. |
+| Executor events | Commits "action started" before the write and "action executed" after, through the same writer path. |
+
+## 8. Verify, through agentgateway internal
+
+| | |
+|---|---|
+| When | After "action executed". **Proposed:** the supervisor writes a delayed `verify` job for the end of the settle time and the graph pauses, so no worker waits ([verify/interactions.md](../verify/interactions.md#3-how-recovery-is-decided)). |
+| Task | The alert's rule, the executed step, its timing, before and after state, and the top hypothesis. |
+| On the verdict | Recovered: close. Not recovered: reopen with a new round, at most 2 times. Worse or inconclusive: escalate. Any new step needs a new approval ([verify/interactions.md](../verify/interactions.md#2-the-verdict)). |
+
+## 9. Caps, budget and escalation
+
+All plain code, all from counters in the graph state ([doc 05](../../05-failure-handling-and-loops.md#loops-and-caps)).
+
+| Cap | Limit | On reaching it |
+|---|---|---|
+| Evidence rounds | 3 | Rank what exists, hand to the on-call with gaps |
+| Verify reopens | 2 | Escalate |
+| Budget | Steps, tokens, minutes, dollars per incident | Escalate |
+| Repeated identical tool call | Blocked | Counted as a repeat |
+| Early stop | Top cause with strong evidence and no credible rival | Stop asking for more rounds |
+
+Escalation is an "escalated" event with the reason. The Notifier posts it to Slack. Who pages is still open ([notifier](../../notifier/interactions.md#5-paging-open-question)).
+
+## 10. OTel Collector
+
+The supervisor reports through the graph worker's telemetry, directly to the Collector, with a trace span per node linked by incident ID ([graph-workers/interactions.md](../interactions.md#9-otel-collector)).
+
+**Proposed** signals specific to the supervisor:
+
+- Plans per incident, and plans replaced by the default.
+- Specialists asked per round, and how many were skipped.
+- Findings and reviews rejected by validation.
+- Rounds used, early stops, and caps reached by type.
+- Budget used against the limit, per incident and per severity.

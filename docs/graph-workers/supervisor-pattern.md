@@ -12,7 +12,7 @@ A note on names: in this pattern the agents that the supervisor directs are call
 
 | Role in the pattern | In the triage system | What it does |
 |---|---|---|
-| Supervisor | Supervisor node in the graph worker pod (LLM plus code) | Plans each round, routes work, validates results, enforces caps and budgets, only writer to the incident record |
+| Supervisor | Supervisor node in the graph worker pod (LLM plus code) | Plans each round, routes work, validates results, enforces caps and budgets, only writer to the incident record ([supervisor/](supervisor/README.md)) |
 | Workers, in parallel | Traces, Metrics, Logs, Kubernetes and Change agent services (A2A) | Each investigates one kind of evidence with read-only MCP tools and returns a typed finding |
 | Reviewer worker | Critic agent service (A2A) | Compares all findings, ranks causes, or asks the supervisor for another round ([critic/](critic/README.md)) |
 | Action worker | Executor node in the graph worker pod (plain code) | Runs one approved runbook step over MCP |

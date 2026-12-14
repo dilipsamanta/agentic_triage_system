@@ -12,7 +12,7 @@ agentgateway sits in the middle as three deployments: edge for traffic coming in
 |---|---|---|
 | Intake | Plain code (small web service) | Receives the Alertmanager webhook, verifies it, groups and deduplicates, creates or finds the incident, writes the first event, starts the graph run |
 | Redis semantic cache | Redis (vector search) | Finds similar open alerts so repeats attach to an existing incident |
-| Supervisor | LangGraph node (LLM plus code) | Routes work, enforces budgets, validates agent results, and is the only writer to the incident record |
+| Supervisor | LangGraph node (LLM plus code) | Routes work, enforces budgets, validates agent results, and is the only writer to the incident record. Details: [graph-workers/supervisor/](graph-workers/supervisor/README.md). |
 | Traces agent | LLM agent service (A2A), read-only | Slow or failing spans to and from the service in the time window |
 | Metrics agent | LLM agent service (A2A), read-only | Rates, errors, saturation, SLO burn, memory and CPU around the first symptom |
 | Logs agent | LLM agent service (A2A), read-only | Error patterns, last lines before a container exit |
