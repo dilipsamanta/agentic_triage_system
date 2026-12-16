@@ -28,7 +28,7 @@ Numbers and choices below were picked as reasonable starting points. They are no
 2. **Vector index settings** and the similarity score limit (tune on past incidents).
 3. **Paging tool** (PagerDuty, Opsgenie or other) and how it links to the Slack channel.
 4. **Incident record retention** in Postgres, and cleanup of finished rows in the `run_jobs` table.
-5. **Policy engine**: OPA or Cerbos alongside agentgateway (the gateway is decided). Test maturity and how the approval-token check is implemented.
+5. **Policy engine**: OPA or Cerbos alongside agentgateway (the gateway is decided). Test maturity and how the approval-token check is implemented. Until then the internal gateway uses agentgateway's own CEL rules per route; caller identity is decided ([doc 04](04-tool-gateway-and-permissions.md#how-agentgateway-internal-knows-who-is-calling)).
 6. **Multi-cluster / multi-region**: one system or one per cluster? How is scope expressed?
 7. **Budgets**: dollar and token limits per incident, per severity.
 8. **Runbooks**: where they live, who owns them, how the critic matches them.

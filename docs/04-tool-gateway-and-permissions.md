@@ -67,6 +67,43 @@ On every call it checks:
 4. **Writes.** Only with a valid approval token from the Human gate for that exact action, within its expiry window.
 5. **Audit.** Every call, allowed or denied, is logged to the incident record.
 
+### How agentgateway internal knows who is calling
+
+**Decided, and tested on a local cluster.** Every caller sends its own Kubernetes ServiceAccount token. No service holds a shared secret, and no model sees or picks an identity.
+
+```mermaid
+sequenceDiagram
+  participant K as kubelet
+  participant W as Caller pod (graph worker)
+  participant G as agentgateway internal
+  participant A as Agent
+  K->>W: mounts a token for audience "agentgateway-internal", renewed hourly
+  W->>G: /a2a/{agent}/..., Bearer: token
+  G->>G: signature (cluster's public keys), issuer, audience, expiry
+  G->>G: caller = token's sub, e.g. system:serviceaccount:triage:graph-worker
+  G->>G: is this caller allowed on this route?
+  G->>A: task (prefix /a2a/{agent} removed)
+  G->>G: access log line names the caller
+```
+
+| Token | Result |
+|---|---|
+| None, bad signature or expired | 401 |
+| Made for the Kubernetes API (the default audience) | 401. A stolen API token is no use at the gateway, and a gateway token is no use against the API |
+| Valid, but the caller is not allowed on the route | 403. For example an agent calling another agent |
+| The graph worker's, on an agent route | Passed on |
+
+| | |
+|---|---|
+| Routes | One per agent: `/a2a/traces`, `/a2a/metrics`, `/a2a/logs`, `/a2a/kubernetes`, `/a2a/change`, `/a2a/critic`, `/a2a/verify`. Any other path gets 404 |
+| Rules | agentgateway's own CEL rules on each route, for example "the caller is the graph worker". A policy engine can replace them later ([open questions](10-assumptions-and-open-questions.md#open-questions)) |
+| Signing keys | The gateway checks tokens against the cluster's public signing keys. In production it fetches them from the API server's key endpoint, so a key rotation needs no change |
+| Who can make a token | Anyone allowed to create tokens for a ServiceAccount can act as it. Only cluster admins hold that right |
+| Network | Only pods labelled as gateway clients may connect, and the gateway may reach only the agent services and DNS. The network decides who can connect; the token decides what each may do |
+| Per route | The A2A marker (agent cards point back through the gateway), a rate limit and a 120 second timeout for one agent's round |
+
+Still open: the token names the workload, not the incident. The incident ID travels in the A2A task and is logged, and binding it to the call is part of the scope checks added with the tool routes.
+
 ## Permission matrix
 
 | Actor | Tools | Access | Scope |
@@ -91,7 +128,7 @@ The gateway is not the only layer.
 
 - **Kubernetes RBAC.** Per-agent ServiceAccounts with the least verbs. The Kubernetes agent is read-only with no Secrets access.
 - **Network policy** (for example Istio authorization or Kubernetes NetworkPolicy). Agents, tools, Intake and the approval endpoint accept traffic only from the matching agentgateway deployment, and pods can reach outside services only through the egress gateway, so a bypass is not possible by accident. Postgres, Redis and the OTel Collector accept traffic only from the named services.
-- **Per-agent identity.** Each agent runs as its own service with its own ServiceAccount, so the gateway knows exactly which agent is calling.
+- **Per-agent identity.** Each agent runs as its own service with its own ServiceAccount, so the gateway knows exactly which agent is calling. Its token is made only for the gateway ([how](#how-agentgateway-internal-knows-who-is-calling)).
 - **Backend credentials.** Read-only credentials for telemetry stores, held by the gateway.
 - **Short-lived, per-incident credentials** wherever the backend supports it.
 - **Tool output is data, never instructions.** Anything returned from a tool is untrusted input to the model.

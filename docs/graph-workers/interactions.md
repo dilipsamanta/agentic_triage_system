@@ -131,6 +131,15 @@ This section covers the agentgateway internal deployment, which carries the two 
 
 Each agent runs as its own service with its own Kubernetes ServiceAccount, so agentgateway knows from the workload identity exactly which agent is calling. It applies that agent's tool allowlist and scope. The graph workers have their own identity, which is the only one allowed to make A2A calls and the Executor's write calls. No agent can call as another, and no model sees or chooses an identity.
 
+**Decided: a Kubernetes ServiceAccount token on every call.** The kubelet mounts into each caller a token made only for the internal gateway, and the caller sends it as `Authorization: Bearer`. The gateway checks it and reads the caller's name from it ([doc 04](../04-tool-gateway-and-permissions.md#how-agentgateway-internal-knows-who-is-calling)). For the graph workers:
+
+| | |
+|---|---|
+| ServiceAccount | `graph-worker`, in the workers' namespace. It has no Kubernetes rights and no API token is mounted |
+| Token | Audience `agentgateway-internal`, valid 1 hour, renewed by the kubelet before it runs out |
+| Name the gateway sees | `system:serviceaccount:<namespace>:graph-worker`, the only name allowed on the A2A routes |
+| Network | The worker may reach the internal gateway, Postgres, Redis and DNS. The gateway accepts connections only from pods labelled as its clients |
+
 The per-agent ServiceAccounts with Kubernetes RBAC in [doc 04](../04-tool-gateway-and-permissions.md#defence-in-depth) are the credentials agentgateway uses toward the Kubernetes API for each agent role.
 
 **When it goes wrong**
