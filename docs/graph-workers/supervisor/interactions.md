@@ -93,7 +93,7 @@ The incident record is the append-only event log per incident, stored in Postgre
 | | |
 |---|---|
 | Used for | Planning each round, and turning the critic's evidence requests into specialist tasks. Nothing else. Not built yet: the supervisor uses the default plan, every specialist over the alert's window |
-| Model | **Decided:** a smaller chat model than the agents' (`gpt-6-luna` to start), on the egress gateway's small route, which is the only chat route the graph worker may use ([decision 25](../../09-decisions-and-tradeoffs.md)). The plan is a narrow choice that code checks, made on every incident, with the default plan as the fallback |
+| Model | **Decided:** the smallest of the three chat models (`gpt-6-luna`), on the egress gateway's small route, which is the only chat route the graph worker may use ([decision 25](../../09-decisions-and-tradeoffs.md)). The plan is a narrow choice that code checks, made on every incident, with the default plan as the fallback. Luna calls tools on Chat Completions only with reasoning effort `none`, so the plan's call must send that |
 | What is sent | The snapshot summary and the request. Finding text is untrusted data, never instructions ([doc 04](../../04-tool-gateway-and-permissions.md#defence-in-depth)). |
 | Audit and cost | The egress gateway logs every call against the supervisor and the incident. Tokens and cost count against the incident budget. |
 

@@ -109,11 +109,12 @@ sequenceDiagram
 | Route | Goes to | Allowed callers | Model |
 |---|---|---|---|
 | Embeddings | OpenAI | Intake only | Always `text-embedding-3-small` |
-| Chat completions | OpenAI | The seven agent services (specialists, critic, Verify) | The larger chat model, set by the gateway |
-| Chat completions, small (`/small/v1/chat/completions`) | OpenAI | The graph workers only (the supervisor's plan) | A smaller chat model (`gpt-6-luna` to start), set by the gateway |
+| Chat completions (`/v1/chat/completions`) | OpenAI | The critic and Verify | The route for the strongest model (`gpt-5.5` today, still to choose), set by the gateway |
+| Chat completions, mid (`/mid/v1/chat/completions`) | OpenAI | The five specialists | A mid-tier model (`gpt-6.2-sol`), set by the gateway |
+| Chat completions, small (`/small/v1/chat/completions`) | OpenAI | The graph workers only (the supervisor's plan) | A small model (`gpt-6-luna`), set by the gateway |
 | Slack Web API | `slack.com/api` | The Notifier and the approval endpoint | |
 
-**The gateway sets the model**, whatever the caller asks for, so a caller, or a model's output, cannot switch to a more expensive model. Each caller is allowed on one chat route only, so the graph worker cannot use the agents' larger model, and an agent cannot use the small one ([decision 25](09-decisions-and-tradeoffs.md); tested: the access log shows the model each call was sent with). Each route has its own rate limit and timeout, and every call is logged against the caller.
+**The gateway sets the model**, whatever the caller asks for, so a caller, or a model's output, cannot switch to a more expensive model. Each caller is allowed on one chat route only (any other gets 403), so no caller can move to another model ([decision 25](09-decisions-and-tradeoffs.md); tested: the access log shows the model each call was sent with). Each service names its route in one setting, `AGENTGATEWAY_EGRESS_CHAT_PATH`. Each route has its own rate limit and timeout, and every call is logged against the caller.
 
 **Credentials come from Kubernetes Secrets in the gateway's own namespace**: one for the OpenAI key, one for the Slack bot token. Only the gateway pods mount them, as files, and the gateway adds them to the outgoing call. A pod can only mount Secrets from its own namespace, so no service can read them, and a service that is compromised cannot leak a key it never had. In production the Secrets are filled from the secret manager (for example with External Secrets) and rotated there; the gateway pods restart to pick up a new value.
 

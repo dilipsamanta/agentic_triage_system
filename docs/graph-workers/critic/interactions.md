@@ -105,7 +105,7 @@ The approval card's evidence, blast radius and rollback then come from the criti
 |---|---|
 | Direction | Outbound, LLM route on the egress gateway, which holds the key and logs the call against the critic and the incident. |
 | What is sent | The task, with one tool the model must answer with, the review's shape. Finding text comes from tool output, so it is sent marked as untrusted data, never instructions ([doc 04](../../04-tool-gateway-and-permissions.md#defence-in-depth)). |
-| Model | **Decided:** the agents' larger chat model, which the egress gateway sets ([decision 25](../../09-decisions-and-tradeoffs.md)). The critic has its own instructions; whether it should also use a different model from the specialists, so it does not share their blind spots, is open ([doc 10](../../10-assumptions-and-open-questions.md), question 9). |
+| Model | **Decided:** its own route on the egress gateway, shared only with Verify, meant for the strongest model, and a different model from the specialists', so it shares fewer of their blind spots ([decision 25](../../09-decisions-and-tradeoffs.md)). Today `gpt-5.5`, which is not clearly stronger than the specialists' `gpt-6.2-sol`; which model it should be is open ([doc 10](../../10-assumptions-and-open-questions.md), question 9). |
 
 **When it goes wrong**
 

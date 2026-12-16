@@ -53,6 +53,6 @@ The critic only returns a review. The supervisor checks it, commits it, and deci
 
 1. **Where runbooks live** and how the supervisor finds the candidates for a service and alert ([doc 10](../../10-assumptions-and-open-questions.md), question 8).
 2. **Early-stop rule.** "Two specialists from different kinds of evidence agree and nothing contradicts" is in the critic's instructions, not checked in code. Tune it on real incidents.
-3. **A different model for the critic?** Today it uses the agents' larger model, the same as the specialists ([decision 25](../../09-decisions-and-tradeoffs.md)), with its own instructions. A different model may reduce shared blind spots, at some cost ([doc 10](../../10-assumptions-and-open-questions.md), question 9).
+3. **The critic's model.** It has its own route and a different model from the specialists ([decision 25](../../09-decisions-and-tradeoffs.md)), so it shares fewer of their blind spots. Today that is `gpt-5.5`, which is not clearly stronger than the specialists' `gpt-6.2-sol`. Choose by running recorded incidents on each candidate, for example GPT-6 Astra ([doc 10](../../10-assumptions-and-open-questions.md), question 9).
 4. **Human hints.** The task has no place yet for hints and questions from the on-call; they arrive once the approval endpoint is built.
 5. **Measuring accuracy.** Comparing the top-ranked cause with the postmortem needs the postmortem cause recorded in a form that can be matched.
