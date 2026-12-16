@@ -140,7 +140,7 @@ The per-agent ServiceAccounts with Kubernetes RBAC in [doc 04](../04-tool-gatewa
 - **An agent service down or slow:** the A2A call fails or times out. The specialist is skipped and noted, and the others still report.
 - **Policy engine unreachable:** fail closed. The call is denied, recorded, and the specialist reports what it could not check.
 - **Denied call:** the denial is logged to the record and counted. A specialist that is blocked is skipped and noted. The others still report.
-- **Kill switch on:** the internal gateway and the Executor refuse writes. Specialists keep investigating read-only ([doc 05](../05-failure-handling-and-loops.md#kill-switch)).
+- **Kill switch on:** the Executor refuses every write: it reads the switch from Postgres right before each one ([executor/interactions.md](../executor/interactions.md#5-kill-switch)). Specialists keep investigating read-only ([doc 05](../05-failure-handling-and-loops.md#kill-switch)).
 
 ## 6. Approvals and human input (indirect)
 

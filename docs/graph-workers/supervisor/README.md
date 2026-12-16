@@ -48,7 +48,7 @@ flowchart LR
 
 ## How the supervisor scales
 
-The supervisor runs inside the graph worker pod, so it scales with the graph worker Deployment. **Proposed:** KEDA counts the rows in `run_jobs` that are ready to run and adds or removes graph worker pods to match, between a minimum of 2 and a capped maximum. Incidents waiting for approval, and verify jobs that are not due yet, have no ready row, so they hold no pod. Details: [interactions.md](interactions.md#11-scaling-with-keda).
+The supervisor runs inside the graph worker pod, so it scales with the graph worker Deployment. **Decided:** KEDA counts the rows in `run_jobs` that are ready to run and keeps one graph worker pod per ready row, between a minimum of 2 and a capped maximum. Incidents waiting for approval, and verify jobs that are not due yet, have no ready row, so they hold no pod. Details: [interactions.md](interactions.md#11-scaling-with-keda).
 
 ## What the supervisor does not do
 

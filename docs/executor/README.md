@@ -56,6 +56,6 @@ Solid arrows are calls. Dotted arrows are how the approval reaches the Executor 
 1. **Runbook MCP server.** The proposal is a small separate service that holds the Kubernetes rights. Build it, or use an existing Kubernetes MCP server restricted by the gateway ([interactions.md](interactions.md#3-agentgateway-internal-and-the-runbook-mcp-server))?
 2. **First step catalog and bounds.** Restart only at first, per [doc 10](../10-assumptions-and-open-questions.md#suggested-rollout). Scale limits per service, and which namespaces.
 3. **GitOps-managed Deployments.** Rollback through Argo CD or Flux instead of the Kubernetes API, and who turns auto-sync back on ([interactions.md](interactions.md#4-step-catalog)).
-4. **Where the kill switch lives** ([graph-workers/README.md](../graph-workers/README.md#open-questions)).
+4. **How the write path reads the kill switch.** Where it lives is decided: one row in Postgres that the Executor reads before every write ([interactions.md](interactions.md#5-kill-switch)). Still open: whether the runbook MCP server or the policy engine behind agentgateway internal reads it a second time on the call.
 5. **Where runbooks live** and how a proposal names a catalog step ([doc 10](../10-assumptions-and-open-questions.md), question 8).
 6. **Rollout wait time.** How long the Executor waits before calling a rollout failed (proposed 5 minutes).

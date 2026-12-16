@@ -69,6 +69,6 @@ Solid arrows are calls. Agent, tool and model calls go through agentgateway; dat
 2. **Who calls the paging tool.** The docs say every cap or failure ends in a page, but name no component that pages. Left open: for now the Notifier only posts to Slack ([notifier/interactions.md](../notifier/interactions.md#5-paging-open-question)).
 3. **LLM provider and models per agent.** Not chosen yet ([doc 10](../10-assumptions-and-open-questions.md)).
 4. **Where runbooks live** and how the critic, which has no tools, gets them. The proposal is that the supervisor sends candidate runbooks in the critic's task ([critic/interactions.md](critic/interactions.md#3-runbooks)).
-5. **Where the kill switch flag is stored.** [Doc 05](../05-failure-handling-and-loops.md#kill-switch) says agentgateway and the Executor check it, but not where it lives.
+5. **How the write path reads the kill switch.** Where it lives is decided: one row in Postgres, read live by the Executor, changed only with the admin login ([executor/interactions.md](../executor/interactions.md#5-kill-switch)). Open: which component checks it a second time on the write call.
 
 Agent identity at the gateway is no longer open: each agent is its own service with its own identity ([interactions.md](interactions.md#how-the-calling-agent-is-identified)).

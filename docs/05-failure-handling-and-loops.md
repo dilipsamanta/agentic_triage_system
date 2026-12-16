@@ -29,7 +29,9 @@ Assume every call can fail, hang or return something wrong. Assume every loop ca
 
 ## Kill switch
 
-A single switch pauses all executors. It is a flag checked by the internal agentgateway and the Executor ([executor/](executor/interactions.md#5-kill-switch)). Specialists can keep investigating read-only.
+A single switch stops every write at once. Specialists and Verify keep investigating read-only.
+
+**Decided:** the switch is one row in Postgres, read live right before every write, and changed only by a person with the database admin login, never by a service. If it cannot be read, it counts as on. Every change is logged with who and why. A mounted ConfigMap was tried first and rejected: pods see a ConfigMap change at different times, up to about a minute apart, and in a test one pod ran an approved step 17 seconds after the switch was turned on. Details: [executor/interactions.md](executor/interactions.md#5-kill-switch).
 
 ## Loops and caps
 

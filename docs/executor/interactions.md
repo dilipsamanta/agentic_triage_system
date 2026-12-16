@@ -94,10 +94,13 @@ Following [doc 10](../10-assumptions-and-open-questions.md#suggested-rollout), t
 | | |
 |---|---|
 | What it does | Stops every write. Specialists and Verify keep investigating read-only ([doc 05](../05-failure-handling-and-loops.md#kill-switch)). |
-| Who checks it | The Executor before the call, and the internal gateway on the call. |
-| Where it lives | Not decided ([graph-workers/README.md](../graph-workers/README.md#open-questions)). It must be readable by the gateway's policy, and switchable by a human without going through this system. |
+| Where it lives | **Decided:** one row in Postgres, table `kill_switch` (`enabled`, `changed_by`, `reason`, `changed_at`). A trigger copies every change to `kill_switch_log`. |
+| Who may change it | Only a person with the database admin login, for example with a one-line `UPDATE` or a small script. No service user may: not the graph workers, Intake, the Notifier or the approval endpoint. So it is switched without going through this system, and no agent, model or Slack button can turn it off. |
+| Who checks it | The Executor, reading the row right before every write, after the token check (it is check 2 of [section 2](#2-checks-before-the-write)). The workers' database user may only read it. |
+| If it cannot be read | It counts as on: a missing row, a failed query or no rights all refuse the step (fail closed). |
+| On the write call | The design also has the write path check it, so a bug in the Executor cannot skip it. A gateway policy cannot read a Postgres row by itself. **Proposed:** the runbook MCP server, the only holder of the Kubernetes write rights, reads the same row before every write; or the policy engine behind agentgateway internal does ([open questions](README.md#open-questions)). |
 
-If the flag cannot be read, the Executor treats the switch as on and does not run the step.
+**Why Postgres and not a ConfigMap.** A ConfigMap mounted into the pods was tried first. The kubelet updates mounted ConfigMaps on its own sync period, so pods see a change at different times, up to about a minute apart. In a test, one pod saw the switch turned on and another did not, and an approved step ran 17 seconds after the switch was on. A row in Postgres is read live by every worker, so the switch holds on all of them at once. Postgres is already the store every worker depends on: if it is down, no write runs anyway.
 
 ## 6. Waiting for the rollout
 

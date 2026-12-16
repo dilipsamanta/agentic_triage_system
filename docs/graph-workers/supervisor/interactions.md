@@ -176,16 +176,26 @@ The supervisor reports through the graph worker's telemetry, directly to the Col
 
 ## 11. Scaling with KEDA
 
-**Proposed.** The supervisor has no pod of its own. It runs inside the graph worker pod, so scaling the graph worker Deployment is scaling the supervisor: every extra pod is one more supervisor that can take incidents.
+**Decided.** The supervisor has no pod of its own. It runs inside the graph worker pod, so scaling the graph worker Deployment is scaling the supervisor: every extra pod is one more supervisor that can take incidents.
 
-KEDA scales that Deployment on the rows in `run_jobs` that are ready to run, using its PostgreSQL scaler:
+KEDA scales that Deployment on the rows in `run_jobs` that are ready to run, using its PostgreSQL scaler. The count is a view, so KEDA's database user can read this one number and nothing else, not the rows of `run_jobs` and not the incidents:
 
 ```sql
-SELECT count(*) FROM run_jobs
+CREATE VIEW run_jobs_ready_count AS
+SELECT count(*)::integer AS ready FROM run_jobs
 WHERE status IN ('queued', 'running') AND available_at <= now();
 ```
 
-KEDA runs this query on a fixed interval (for example every 15 to 30 seconds) and sets the replica count to the result divided by the runs one pod handles at once (one, in the current design: [supervisor-pattern.md](../supervisor-pattern.md#how-the-pattern-maps-onto-the-graph-worker-pods)).
+`running` rows are counted because each holds a pod; a running row whose lease ran out is about to be taken over. KEDA runs `SELECT ready FROM run_jobs_ready_count` every 10 seconds and asks for one pod per ready row, because a pod runs one job at a time ([supervisor-pattern.md](../supervisor-pattern.md#how-the-pattern-maps-onto-the-graph-worker-pods)).
+
+```mermaid
+flowchart LR
+  J["Intake, approval endpoint,<br/>delayed verify jobs"] -->|"insert"| RJ[("run_jobs")]
+  RJ --> V["run_jobs_ready_count"]
+  K["KEDA, every 10 s,<br/>as its own read-only user"] -->|"SELECT ready"| V
+  K -->|"one pod per ready row,<br/>2 to the cap"| D["graph worker Deployment"]
+  D -->|"claim, SKIP LOCKED"| RJ
+```
 
 | What happens | Effect on pods |
 |---|---|
@@ -194,11 +204,19 @@ KEDA runs this query on a fixed interval (for example every 15 to 30 seconds) an
 | An incident waits at the human gate | No ready row, so it holds no pod |
 | A delayed verify job is not due yet | Not counted until `available_at` passes |
 
-| Setting | Proposed value | Why |
+| Setting | Value | Why |
 |---|---|---|
+| Target | 1 ready row per pod | A pod runs one job at a time |
+| Polling | Every 10 seconds | A new incident waits at most about 10 seconds before a pod is asked for |
 | Minimum replicas | 2 | Not 0: the first incident after a quiet period should not wait for a pod to start, and two pods survive one pod or node failing |
-| Maximum replicas | Capped | Each pod holds Postgres connections, and more supervisors do not help once the LLM provider's rate limit is reached |
-| Scale-down delay | A few minutes | Avoids adding and removing pods while the queue moves up and down |
-| Shutdown | Graceful | A pod being removed saves its checkpoint and releases its job, so another pod continues it at once ([graph-workers/interactions.md](../interactions.md#1-postgres-job-table)) |
+| Maximum replicas | Capped per environment (6 on a small test cluster) | Each pod holds Postgres connections (up to 4), and more supervisors do not help once the LLM provider's rate limit is reached |
+| Scale up | Up to 4 pods every 15 seconds, no waiting | A burst of alerts should not queue behind a slow ramp |
+| Scale-down delay | 3 minutes at a lower count, then up to 2 pods a minute | Avoids adding and removing pods while the queue moves up and down |
+| Shutdown | Graceful | A pod being removed stops at its next step, saves its checkpoint and releases its job, so another pod continues it at once ([graph-workers/interactions.md](../interactions.md#1-postgres-job-table)) |
+| Replica count in the Deployment | None | KEDA owns it. A count in the Deployment would reset KEDA's on every redeploy |
+| KEDA's database user | Reads `run_jobs_ready_count` only | The scaler needs one number. It gets no incident data |
+| Network | KEDA's namespace may reach Postgres on 5432 | KEDA runs in its own namespace; any network policy on Postgres must let it in |
+
+**Tested.** With stub agents that take 10 seconds per specialist, like real ones, a burst of 20 alerts gave 20 ready rows. Within one 10-second poll KEDA asked for 6 pods (the cap), which were ready 10 seconds later. The queue was empty in under a minute. The pods stayed at 6 for 3 minutes, then went to 4, then 2. All 20 incidents reached the human gate exactly once, each job on its first attempt.
 
 This is not a Kubernetes Job per incident. A `run_jobs` row is a unit of work in Postgres, and the pods that claim it are long-running.
