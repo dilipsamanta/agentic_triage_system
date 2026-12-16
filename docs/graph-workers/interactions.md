@@ -104,11 +104,11 @@ Details, failure handling and the data layout are in [redis/interactions.md](../
 | | |
 |---|---|
 | Direction | Outbound, through the agentgateway egress deployment's OpenAI-compatible LLM route, from the graph worker (supervisor) and from each agent service. |
-| Who calls | Each caller sends its own token for the egress gateway, which allows the chat route only to the graph workers and the agent services. Supervisor (routing) in the worker. The five specialists, the critic and Verify in their own services. The Executor and the Notifier use no LLM. |
+| Who calls | Each caller sends its own token for the egress gateway, which allows each of them one chat route: the small one for the graph workers, the larger one for the agent services. Supervisor (routing) in the worker. The five specialists, the critic and Verify in their own services. The Executor and the Notifier use no LLM. |
 | What is sent | The prompt, a snapshot summary and tool results. Never credentials. Tool output is marked as untrusted data, not instructions ([doc 04](../04-tool-gateway-and-permissions.md#defence-in-depth)). |
 | Credentials | The model API key is in a Kubernetes Secret that only the egress gateway's pods mount, so neither workers nor agents see it ([doc 04](../04-tool-gateway-and-permissions.md#what-agentgateway-egress-allows-and-where-its-credentials-live)). |
 | Audit and limits | The egress gateway logs every model call per agent, so token use and cost per agent and per incident come from one place. |
-| Provider and models | **Decided:** OpenAI, through one chat route on the egress gateway, which sets the model so callers cannot pick another. Which model each agent should use is still open ([doc 10](../10-assumptions-and-open-questions.md#open-questions), question 9). |
+| Provider and models | **Decided:** OpenAI, through the egress gateway, which sets the model on each route so callers cannot pick another. Two chat models: a smaller one (`gpt-6-luna` to start) for the supervisor's plan, and a larger one for the agents ([decision 25](../09-decisions-and-tradeoffs.md)). A model per agent is still open ([doc 10](../10-assumptions-and-open-questions.md#open-questions), question 9). |
 
 **When it goes wrong**
 

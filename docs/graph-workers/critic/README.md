@@ -4,6 +4,8 @@ The critic reviews the specialists' findings after each evidence round. It compa
 
 It is an agent service with **no tools**. It sees only what the specialists found, never the raw telemetry, so it judges the evidence instead of gathering more of its own. The supervisor calls it over A2A and acts on its review.
 
+**Built and tested on a local cluster** ([decision 24](../../09-decisions-and-tradeoffs.md)): its only token is for agentgateway egress, the rules that can be checked in code are, and when it cannot give a valid review it fails instead of guessing, so the run escalates with the findings unranked.
+
 How it fits into the graph is described in [02. Architecture](../../02-architecture.md) and the [supervisor pattern](../supervisor-pattern.md). This folder covers **what the critic talks to** and how.
 
 | Document | What it covers |
@@ -20,7 +22,7 @@ flowchart LR
   AI <--> C["Critic service (no tools)"]
   C -->|"4. LLM"| AE{{"agentgateway egress"}}
   AE --> L["LLM provider"]
-  C -->|"6. OTLP, direct"| OT["OTel Collector"]
+  C -.->|"6. OTLP, direct (not built)"| OT["OTel Collector"]
   S -->|"rank + action"| HG["Human gate"]
   S -->|"more evidence (max 3 rounds)"| SP
   S -->|"rank without action, or no cause"| E["Hand to on-call"]
@@ -32,11 +34,11 @@ The critic only returns a review. The supervisor checks it, commits it, and deci
 
 | # | Component | Direction | Why the critic needs it | Detail |
 |---|---|---|---|---|
-| 1 | Supervisor, through agentgateway internal | Inbound A2A | Gets all findings, earlier rankings, hints and the round number. Returns a typed review. | [Supervisor](interactions.md#1-supervisor-through-agentgateway-internal) |
+| 1 | Supervisor, through agentgateway internal | Inbound A2A | Gets all findings, its earlier rankings, the round number and the candidate runbooks. Returns a typed review. | [Supervisor](interactions.md#1-supervisor-through-agentgateway-internal) |
 | 2 | Review rules | Instructions, checked in code | Every claim cites findings, conflicts are named, gaps lower confidence, early stop when the case is strong | [How the critic reviews](interactions.md#2-how-the-critic-reviews) |
 | 3 | Runbooks | Sent in the task by the supervisor | Match a fix to the top cause, only from the catalog | [Runbooks](interactions.md#3-runbooks) |
 | 4 | LLM provider, through agentgateway egress | Outbound | The reasoning itself | [LLM provider](interactions.md#4-llm-provider-through-agentgateway-egress) |
-| 5 | Kubernetes | Platform | Runs it with an identity that allows the LLM route only | [Kubernetes](interactions.md#5-kubernetes) |
+| 5 | Kubernetes | Platform | Runs it with one token, for the model route only, and no Kubernetes rights | [Kubernetes](interactions.md#5-kubernetes) |
 | 6 | OTel Collector | Outbound, direct | Decisions, rounds, rejected proposals, accuracy against postmortems | [OTel Collector](interactions.md#6-otel-collector) |
 
 ## What the critic does not do
@@ -50,6 +52,7 @@ The critic only returns a review. The supervisor checks it, commits it, and deci
 ## Open questions
 
 1. **Where runbooks live** and how the supervisor finds the candidates for a service and alert ([doc 10](../../10-assumptions-and-open-questions.md), question 8).
-2. **Early-stop rule.** The proposal is "two specialists from different kinds of evidence agree and nothing contradicts". Tune it on real incidents.
-3. **A different model for the critic?** Using a different model or instructions from the specialists may reduce shared blind spots, at some cost ([doc 10](../../10-assumptions-and-open-questions.md), question 9).
-4. **Measuring accuracy.** Comparing the top-ranked cause with the postmortem needs the postmortem cause recorded in a form that can be matched.
+2. **Early-stop rule.** "Two specialists from different kinds of evidence agree and nothing contradicts" is in the critic's instructions, not checked in code. Tune it on real incidents.
+3. **A different model for the critic?** Today it uses the agents' larger model, the same as the specialists ([decision 25](../../09-decisions-and-tradeoffs.md)), with its own instructions. A different model may reduce shared blind spots, at some cost ([doc 10](../../10-assumptions-and-open-questions.md), question 9).
+4. **Human hints.** The task has no place yet for hints and questions from the on-call; they arrive once the approval endpoint is built.
+5. **Measuring accuracy.** Comparing the top-ranked cause with the postmortem needs the postmortem cause recorded in a form that can be matched.
