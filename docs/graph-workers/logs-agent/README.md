@@ -38,7 +38,7 @@ flowchart LR
 ## What the Logs agent does not do
 
 - **Change anything.** Read-only tools only.
-- **Look outside its scope.** agentgateway limits it to the incident's scope from its own identity.
+- **Look outside its scope.** agentgateway lets only this agent call its tools; its MCP server checks the scope of every call, and the backend's own permissions back it up ([doc 04](../../04-tool-gateway-and-permissions.md#how-tool-calls-are-scoped)).
 - **Call other agents.** Only the supervisor calls agents. Its finding reaches the critic through the supervisor.
 - **Treat missing data as healthy.** What it could not check is listed in the finding.
 - **Write anything.** No route to Postgres or Redis.

@@ -28,7 +28,7 @@ Numbers and choices below were picked as reasonable starting points. They are no
 2. **Vector index settings** and the similarity score limit (tune on past incidents).
 3. **Paging tool** (PagerDuty, Opsgenie or other) and how it links to the Slack channel.
 4. **Incident record retention** in Postgres, and cleanup of finished rows in the `run_jobs` table.
-5. **Policy engine**: OPA or Cerbos alongside agentgateway (the gateway is decided). Test maturity and how the approval-token check is implemented. Until then the internal gateway uses agentgateway's own CEL rules per route; caller identity is decided ([doc 04](04-tool-gateway-and-permissions.md#how-agentgateway-internal-knows-who-is-calling)).
+5. **Policy engine**: OPA or Cerbos alongside agentgateway (the gateway is decided). Test maturity and how the approval-token check is implemented. Until then the internal gateway uses agentgateway's own CEL rules per route; caller identity is decided ([doc 04](04-tool-gateway-and-permissions.md#how-agentgateway-internal-knows-who-is-calling)). agentgateway's own rules cannot see a tool call's arguments, so scope is checked in each MCP server ([doc 04](04-tool-gateway-and-permissions.md#how-tool-calls-are-scoped)); check whether the policy engine can see them.
 6. **Multi-cluster / multi-region**: one system or one per cluster? How is scope expressed?
 7. **Budgets**: dollar and token limits per incident, per severity.
 8. **Runbooks**: where they live, who owns them, how the critic matches them.
@@ -36,6 +36,8 @@ Numbers and choices below were picked as reasonable starting points. They are no
 10. **Data handling**: what the OTel Collector redacts before agents ever see it.
 11. **Channel model**: channel per incident or a shared channel with threads.
 12. **agentgateway deployments**: replica counts and zones for edge, internal and egress, the latency each hop adds, whether the policy engine runs once or beside each deployment, and that the deployed version supports every route used here (A2A, MCP, OpenAI-compatible embeddings and chat, HTTP).
+13. **Binding tool calls to the incident.** Tool calls are scoped to the namespaces this system triages, not to the one incident's namespace, because the agent's token names the agent, not the incident. Options: the supervisor passes a short-lived, signed scope with the task that the MCP server checks, or one tool route per incident namespace. Until then an agent could read another allowed namespace ([doc 04](04-tool-gateway-and-permissions.md#how-tool-calls-are-scoped)).
+14. **Production metrics store.** Prometheus is proposed ([decision 20](09-decisions-and-tradeoffs.md)); choose long-term storage and high availability (for example Thanos or Mimir), and how application metrics from the OTel Collector reach it.
 
 ## Suggested rollout
 

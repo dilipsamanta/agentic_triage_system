@@ -38,13 +38,13 @@ flowchart LR
 ## What the Metrics agent does not do
 
 - **Change anything.** Read-only tools only.
-- **Look outside its scope.** agentgateway limits it to the incident's scope from its own identity.
+- **Look outside its scope.** agentgateway lets only this agent call its tools. Its MCP server runs a query only if every series selector names the allowed namespace exactly and it looks back at most 26 hours, and the metrics store keeps only the allowed namespaces ([how](interactions.md#2-tools-through-agentgateway-internal)).
 - **Call other agents.** Only the supervisor calls agents. Its finding reaches the critic through the supervisor.
 - **Treat missing data as healthy.** What it could not check is listed in the finding.
 - **Write anything.** No route to Postgres or Redis.
 
 ## Open questions
 
-1. **Metrics store and its MCP server.** Not chosen.
+1. ~~**Metrics store and its MCP server.**~~ **Proposed:** Prometheus with kube-state-metrics, read through a small read-only MCP server of our own ([decisions 19 and 20](../../09-decisions-and-tradeoffs.md)). Still open: the production store (long-term storage, high availability), and application metrics from the OTel Collector.
 2. **Baseline windows.** The proposal is the hour before plus the same hour a day earlier. Weekly patterns may need a week-ago baseline.
-3. **Query limits.** Series, range and resolution limits per query, tuned so useful queries fit.
+3. **Query limits.** **Proposed** starting values: 26 hours back at most, 6 hours per range query, 60 points and 10 series per range result, 20 series per instant result, and Prometheus's own 20 second timeout and 2 million samples per query. To tune on real incidents.

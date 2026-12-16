@@ -54,8 +54,9 @@ sequenceDiagram
 |---|---|
 | Direction | Outbound MCP, read-only. No write tools exist for this agent. |
 | Scope | The affected namespace only ([doc 04](../../04-tool-gateway-and-permissions.md#permission-matrix)). No Secrets, no ConfigMap contents, no `exec`, no logs (the Logs agent covers those). |
-| Who enforces scope | agentgateway, from the agent's own identity and the incident in the task. The model cannot widen it. |
-| Backend | The cluster's Kubernetes API, through a Kubernetes MCP server that holds a read-only ServiceAccount. The agent never holds Kubernetes credentials. |
+| Who enforces scope | Three layers, none of them the model ([doc 04](../../04-tool-gateway-and-permissions.md#how-tool-calls-are-scoped)). **agentgateway internal**: only this agent's identity may reach its tool route, and only the listed tools. **The MCP server**: every tool takes the namespace, and any namespace outside the allowed list is refused. **Kubernetes RBAC**: the MCP server's ServiceAccount holds a read-only role bound only in the allowed namespaces. The gateway cannot check the namespace itself, because agentgateway does not see a tool call's arguments when it authorizes it. |
+| Backend | The cluster's Kubernetes API, through a small read-only Kubernetes MCP server of our own ([decision 19](../../09-decisions-and-tradeoffs.md)) that holds the read-only ServiceAccount. The agent never holds Kubernetes credentials. |
+| Built first (**Proposed**) | Five tools: list pods (status, restarts, current state, last termination reason and exit code, requests and limits), list events (newest 40, with a note that events expire), get a Deployment, list its 5 newest ReplicaSets, list HorizontalPodAutoscalers. Each returns a short summary, never a whole object, so nothing that could hold a credential (environment variables, annotations) reaches the model. PodDisruptionBudgets and node access are not built yet. |
 
 **When it goes wrong**
 

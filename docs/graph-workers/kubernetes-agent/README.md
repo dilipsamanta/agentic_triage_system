@@ -38,13 +38,13 @@ flowchart LR
 ## What the Kubernetes agent does not do
 
 - **Change anything.** Read-only tools only.
-- **Look outside its scope.** agentgateway limits it to the incident's scope from its own identity.
+- **Look outside its scope.** agentgateway lets only this agent call its tools, and only those tools by name. Its MCP server refuses any namespace outside the allowed ones, and the MCP server's RBAC grants read rights only there ([how](interactions.md#2-tools-through-agentgateway-internal)).
 - **Call other agents.** Only the supervisor calls agents. Its finding reaches the critic through the supervisor.
 - **Treat missing data as healthy.** What it could not check is listed in the finding.
 - **Write anything.** No route to Postgres or Redis.
 
 ## Open questions
 
-1. **Kubernetes MCP server.** Build a small read-only one, or use an existing one restricted by the gateway.
+1. ~~**Kubernetes MCP server.**~~ Decided: a small read-only one of our own ([decision 19](../../09-decisions-and-tradeoffs.md)). Still open: binding its namespace to the incident's own namespace instead of the allowed list ([doc 10](../../10-assumptions-and-open-questions.md), question 13).
 2. **Node access.** The proposal is read-only access to the pod's own node. That is cluster-scoped, so it needs its own rule.
 3. **Event retention.** Whether events are exported to the log store so they outlive the default hour.

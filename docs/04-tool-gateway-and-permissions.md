@@ -63,7 +63,7 @@ On every call it checks:
 
 1. **Identity.** Which agent is calling, for which incident ID.
 2. **Role.** Is this tool allowed for this agent? The Logs agent can read logs and cannot touch the Executor.
-3. **Scope.** Only the affected namespace and service, with time-range and row limits.
+3. **Scope.** Only the affected namespace and service, with time-range and row limits. agentgateway cannot check this one itself: it does not see a tool call's arguments when it authorizes the call, so each tool's MCP server checks scope, with the backend's own permissions under it ([how](#how-tool-calls-are-scoped)).
 4. **Writes.** Only with a valid approval token from the Human gate for that exact action, within its expiry window.
 5. **Audit.** Every call, allowed or denied, is logged to the incident record.
 
@@ -118,16 +118,32 @@ sequenceDiagram
 
 **Only the egress gateway reaches the internet.** Its network policy allows HTTPS to public addresses only, not the cluster's private ranges. Every other pod's network policy leaves it no route out except through egress.
 
-Still open: the token names the workload, not the incident. The incident ID travels in the A2A task and is logged, and binding it to the call is part of the scope checks added with the tool routes.
+Still open: the token names the workload, not the incident. The incident ID travels in the A2A task and is logged, but is not yet bound to the tool calls ([below](#how-tool-calls-are-scoped)).
+
+### How tool calls are scoped
+
+Each agent's tools sit behind their own route on agentgateway internal (`/mcp/kubernetes`, `/mcp/metrics`, and one per agent as the others are built), in front of a small read-only MCP server of our own ([decision 19](09-decisions-and-tradeoffs.md)). Scope is enforced in three layers, and the model can widen none of them:
+
+| Layer | What it enforces |
+|---|---|
+| agentgateway internal | Only the owning agent's identity reaches its tool route; another agent, or the graph worker, gets 403. A rule names the agent's tools, so any other tool is hidden from its tool list and refused. Rate limit and timeout per route. Every call is logged with the caller |
+| The MCP server | Every tool takes the namespace, and any namespace outside the allowed list is refused. The server holds the backend credential, not the agent. Results are short summaries with caps, never raw objects |
+| The backend | Kubernetes: the MCP server's ServiceAccount holds a read-only role bound only in the allowed namespaces, with no Secrets, ConfigMaps, logs or `exec`. Metrics: the store keeps only the allowed namespaces' series |
+
+**Why the gateway does not check the namespace.** agentgateway v1.8.1 offers `mcp.tool.arguments` to its authorization rules, but does not fill it in when it authorizes a call: tested on minikube, any rule that reads the arguments hid every tool or refused every call. A rule on the tool's name works. So the gateway decides who may call which tool, and the MCP server, which sees the arguments, decides on what. Whether the policy engine ([doc 10](10-assumptions-and-open-questions.md), question 5) can see the arguments is part of that open choice.
+
+**Free-form queries.** Where the agent writes the query itself (PromQL for metrics, and later the trace and log query languages), a namespace argument is not enough: the query could name another namespace. The Metrics MCP server has Prometheus parse each query and refuses it unless every series selector matches the call's namespace exactly and nothing reaches back more than 26 hours ([Metrics agent](graph-workers/metrics-agent/interactions.md#2-tools-through-agentgateway-internal)).
+
+**Still open:** the allowed list is the set of namespaces this system triages, not the one incident's namespace, so an agent working on an incident in one allowed namespace could read another. Binding each call to the incident's own namespace needs the incident in the call, checked against the task the supervisor sent ([doc 10](10-assumptions-and-open-questions.md), question 13).
 
 ## Permission matrix
 
 | Actor | Tools | Access | Scope |
 |---|---|---|---|
 | Traces agent | Trace store queries | Read-only | Affected service, incident time window |
-| Metrics agent | Metrics store queries | Read-only | Affected service, incident time window |
+| Metrics agent | Metrics store queries (PromQL, through the Metrics MCP server) | Read-only, no credentials | Allowed namespace, checked in every selector; at most 26 hours back |
 | Logs agent | Log store queries | Read-only | Affected namespace and service, row and time limits |
-| Kubernetes agent | Kubernetes API (get, list, events) | Read-only ServiceAccount, no access to Secrets | Affected namespace |
+| Kubernetes agent | Kubernetes API (get, list, events), through the Kubernetes MCP server | The MCP server's read-only ServiceAccount, no access to Secrets; the agent has none | Allowed namespace, checked by the MCP server and RBAC |
 | Change agent | Deploy history (GitOps, Helm, config, flags) | Read-only | Affected service, last 2 hours |
 | Critic | None (LLM route only) | Gets the findings in the A2A task. No database or telemetry access. | Incident |
 | Supervisor | Incident record | Only writer | Incident |
@@ -145,7 +161,7 @@ The gateway is not the only layer.
 - **Kubernetes RBAC.** Per-agent ServiceAccounts with the least verbs. The Kubernetes agent is read-only with no Secrets access.
 - **Network policy** (for example Istio authorization or Kubernetes NetworkPolicy). Agents, tools, Intake and the approval endpoint accept traffic only from the matching agentgateway deployment, and pods can reach outside services only through the egress gateway, so a bypass is not possible by accident. Postgres, Redis and the OTel Collector accept traffic only from the named services.
 - **Per-agent identity.** Each agent runs as its own service with its own ServiceAccount, so the gateway knows exactly which agent is calling. Its token is made only for the gateway ([how](#how-agentgateway-internal-knows-who-is-calling)).
-- **Backend credentials.** Read-only credentials for telemetry stores, held by the gateway.
+- **Backend credentials.** Read-only credentials for each tool's backend, held by its MCP server behind the gateway, never by an agent.
 - **Short-lived, per-incident credentials** wherever the backend supports it.
 - **Tool output is data, never instructions.** Anything returned from a tool is untrusted input to the model.
 

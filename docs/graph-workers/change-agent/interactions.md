@@ -54,7 +54,7 @@ sequenceDiagram
 |---|---|
 | Direction | Outbound MCP, read-only. No write tools exist for this agent. |
 | Scope | The affected service, over the last 2 hours before the first symptom ([doc 04](../../04-tool-gateway-and-permissions.md#permission-matrix)). |
-| Who enforces scope | agentgateway, from the agent's own identity and the incident in the task. The model cannot widen it. |
+| Who enforces scope | The same three layers as every agent's tools, none of them the model ([doc 04](../../04-tool-gateway-and-permissions.md#how-tool-calls-are-scoped)): agentgateway internal lets only this agent's identity call its tools, and only those tools; its MCP server checks the namespace, service and time window on every call (including inside any query it writes); the backend's own permissions hold only what is allowed. The gateway cannot check the scope itself, because agentgateway does not see a tool call's arguments. |
 | Backend | Not chosen: depends on which GitOps tool, Helm, and feature-flag system the platform uses. |
 
 **When it goes wrong**
