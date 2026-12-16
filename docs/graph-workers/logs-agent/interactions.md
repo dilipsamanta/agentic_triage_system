@@ -53,9 +53,24 @@ sequenceDiagram
 | | |
 |---|---|
 | Direction | Outbound MCP, read-only. No write tools exist for this agent. |
-| Scope | The affected namespace and service, over the incident window plus a baseline before it. A row limit per query (**Proposed:** 500 lines) and a time limit, so one query cannot pull a flood of logs. |
+| Scope | The incident's namespace, optionally one service, pod or container, over the incident window plus the same length of time before it, at most 26 hours back and 6 hours wide. At most 200 lines per search, each cut to 400 characters; patterns grouped from at most 1000 lines per window (starting values, to tune). |
 | Who enforces scope | The same three layers as every agent's tools, none of them the model ([doc 04](../../04-tool-gateway-and-permissions.md#how-tool-calls-are-scoped)): agentgateway internal lets only this agent's identity call its tools, and only those tools; its MCP server checks the namespace, service and time window on every call (including inside any query it writes); the backend's own permissions hold only what is allowed. The gateway cannot check the scope itself, because agentgateway does not see a tool call's arguments. |
-| Backend | Not chosen (for example Loki or OpenSearch, fed by the OTel Collector). |
+| Backend | Loki, fed by a log collector (an OpenTelemetry Collector on every node) that reads only the allowed namespaces' container logs and redacts secrets and e-mail addresses before storing, read through a small read-only MCP server of our own ([decisions 19 and 22](../../09-decisions-and-tradeoffs.md)). |
+
+**How a call is scoped.** The agent never writes a log query; the server builds every one from checked fields:
+
+1. Refuses a namespace outside the allowed list, and starts every query's selector with that namespace.
+2. Accepts only plain Kubernetes names for service, pod and container, so a name cannot close the selector.
+3. Puts free text (contains, regular expression) in only as an escaped string, on one line, bounded in length.
+4. Checks every line returned again, and drops a line from another namespace.
+5. Redacts every line again and cuts it, and keeps windows within the last 26 hours and at most 6 hours wide.
+
+| Tool (built first) | Returns |
+|---|---|
+| List sources | Services, pods and containers with logs, with line and error-line counts |
+| Search logs | Lines, newest first, with pod, container, run (restart count) and detected level; trace IDs found in them are listed |
+| Summarize patterns | Lines grouped into patterns (variable parts replaced), counted now and in the time just before; new patterns first. Grouped by the server from a sample, with exact totals beside |
+| Last lines before exit | The last lines of the run before the current one, by pod and container; Kubernetes numbers each run by restart count |
 
 **When it goes wrong**
 

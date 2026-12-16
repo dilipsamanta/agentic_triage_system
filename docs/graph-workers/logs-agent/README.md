@@ -45,6 +45,6 @@ flowchart LR
 
 ## Open questions
 
-1. **Log store and its MCP server.** Not chosen.
-2. **Redaction rules** in the OTel Collector ([doc 10](../../10-assumptions-and-open-questions.md), question 10).
-3. **Row limit and pattern grouping.** Whether the log store can group by pattern, or the MCP server must.
+1. ~~**Log store and its MCP server.**~~ Decided: Loki, read through a small read-only MCP server of our own ([decisions 19 and 22](../../09-decisions-and-tradeoffs.md)). Still open: persistent storage and retention for production.
+2. **Redaction rules** in the OTel Collector ([doc 10](../../10-assumptions-and-open-questions.md), question 10). Built first: `password=`, `secret=`, `token=` and `api_key=` values, bearer tokens and e-mail addresses, redacted by the collector and again by the MCP server. Other personal data is not covered yet.
+3. ~~**Row limit and pattern grouping.**~~ Decided: the MCP server groups lines into patterns itself, from a sample of up to 1000 lines per window, with exact totals from Loki beside; searches return at most 200 lines.

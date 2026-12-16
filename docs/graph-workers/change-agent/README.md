@@ -45,6 +45,6 @@ flowchart LR
 
 ## Open questions
 
-1. **Change sources.** Which GitOps tool, Helm, flag system and config store, and an MCP server for each.
-2. **Window.** The proposal is 2 hours. Slow problems (memory leaks) may need longer.
+1. **Change sources.** Built first: Kubernetes rollout history ([decision 23](../../09-decisions-and-tradeoffs.md)). Still open: which GitOps tool, Helm, flag system and config store, and an MCP server for each; ConfigMap changes, which Kubernetes keeps no history of.
+2. **Window.** The proposal is 2 hours. Slow problems (memory leaks) may need longer. Built: 2 hours by default, up to 26 on request.
 3. **Dependencies' changes.** Whether to include changes in the services this one calls.

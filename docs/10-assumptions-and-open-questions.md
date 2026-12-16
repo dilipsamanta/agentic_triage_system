@@ -33,11 +33,12 @@ Numbers and choices below were picked as reasonable starting points. They are no
 7. **Budgets**: dollar and token limits per incident, per severity.
 8. **Runbooks**: where they live, who owns them, how the critic matches them.
 9. **Model choice** per agent. The provider is decided: OpenAI only, through agentgateway egress, which sets one chat model for every caller for now. Still open: a model per agent, and whether to add a second provider for an outage.
-10. **Data handling**: what the OTel Collector redacts before agents ever see it.
+10. **Data handling**: what the OTel Collector redacts before agents ever see it. Built first: `password=`, `secret=`, `token=` and `api_key=` values, bearer tokens and e-mail addresses in logs, redacted by the log collector and again by the Logs MCP server ([decision 22](09-decisions-and-tradeoffs.md)). Still open: other personal data, and attributes in traces.
 11. **Channel model**: channel per incident or a shared channel with threads.
 12. **agentgateway deployments**: replica counts and zones for edge, internal and egress, the latency each hop adds, whether the policy engine runs once or beside each deployment, and that the deployed version supports every route used here (A2A, MCP, OpenAI-compatible embeddings and chat, HTTP).
 13. **Binding tool calls to the incident.** Tool calls are scoped to the namespaces this system triages, not to the one incident's namespace, because the agent's token names the agent, not the incident. Options: the supervisor passes a short-lived, signed scope with the task that the MCP server checks, or one tool route per incident namespace. Until then an agent could read another allowed namespace ([doc 04](04-tool-gateway-and-permissions.md#how-tool-calls-are-scoped)).
-14. **Production metrics and trace stores.** Prometheus and Jaeger are decided ([decisions 20 and 21](09-decisions-and-tradeoffs.md)). Still to choose: long-term storage and high availability for metrics (for example Thanos or Mimir), persistent storage for Jaeger, tail sampling so error traces are always kept, and the OTel Collector in front of both.
+14. **Production metrics, trace and log stores.** Prometheus, Jaeger and Loki are decided ([decisions 20 to 22](09-decisions-and-tradeoffs.md)). Still to choose: long-term storage and high availability for metrics (for example Thanos or Mimir), persistent storage for Jaeger and Loki, tail sampling so error traces are always kept, and one OTel Collector in front of all three.
+15. **Change sources beyond Kubernetes.** Rollout history is built ([decision 23](09-decisions-and-tradeoffs.md)). Still to choose: the GitOps tool (Argo CD or Flux), Helm release history (stored in Secrets, which the change tools may not read), the feature-flag system, and how ConfigMap changes are recorded, each with a read-only MCP server.
 
 ## Suggested rollout
 

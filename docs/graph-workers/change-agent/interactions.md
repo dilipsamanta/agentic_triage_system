@@ -53,9 +53,17 @@ sequenceDiagram
 | | |
 |---|---|
 | Direction | Outbound MCP, read-only. No write tools exist for this agent. |
-| Scope | The affected service, over the last 2 hours before the first symptom ([doc 04](../../04-tool-gateway-and-permissions.md#permission-matrix)). |
+| Scope | The incident's namespace, by default the last 2 hours, at most 26 hours back ([doc 04](../../04-tool-gateway-and-permissions.md#permission-matrix)). |
 | Who enforces scope | The same three layers as every agent's tools, none of them the model ([doc 04](../../04-tool-gateway-and-permissions.md#how-tool-calls-are-scoped)): agentgateway internal lets only this agent's identity call its tools, and only those tools; its MCP server checks the namespace, service and time window on every call (including inside any query it writes); the backend's own permissions hold only what is allowed. The gateway cannot check the scope itself, because agentgateway does not see a tool call's arguments. |
-| Backend | Not chosen: depends on which GitOps tool, Helm, and feature-flag system the platform uses. |
+| Backend | Built first: Kubernetes rollout history, read through a small read-only MCP server of our own ([decisions 19 and 23](../../09-decisions-and-tradeoffs.md)). Each Deployment keeps its recent pod templates as ReplicaSets, numbered by revision, with the time each was created; the server diffs them. GitOps (Argo CD, Flux), Helm release history and feature flags: not built yet; their markers on a Deployment are read, so the finding says who manages it. |
+
+**How a call is scoped.** The server's ServiceAccount may only get and list Deployments and ReplicaSets, bound in each allowed namespace only: no pods, Secrets or ConfigMaps. It refuses other namespaces, odd names and more than 26 hours back. Environment values whose names look secret are returned only as a short fingerprint, so a change shows without the value. Every answer lists what it cannot see.
+
+| Tool (built first) | Returns |
+|---|---|
+| List changes | Rollouts in the namespace since a time, oldest first: Deployment, revision, time, change-cause, and what changed against the revision before |
+| Get rollout | Current revision, replicas ready, rollout conditions, kept revisions, the previous revision to roll back to, and whether Argo CD, Flux or Helm manages the Deployment |
+| Diff revisions | The pod template's changes between two revisions: images, command, environment, resources, probes, ports, labels, service account, node selector, volumes |
 
 **When it goes wrong**
 
