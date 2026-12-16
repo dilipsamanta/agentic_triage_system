@@ -2,8 +2,24 @@
 
 A multi-agent system that triages production incidents on a Kubernetes platform that already emits OpenTelemetry (OTel) data. It groups alerts into incidents, gathers evidence with separate specialist agents, ranks likely causes, asks a human to approve any production change in Slack, runs one pre-approved fix step, and verifies recovery.
 
-**Status:** design document. It captures the architecture discussed on 2026-12-08 to 2026-12-14. No code yet.
+**Status:** design document, with a working codebase that implements it (see [Codebase](#codebase)). The design captures the architecture discussed from 2026-12-08 onward.
 **Orchestration:** LangGraph (Python).
+
+## Codebase
+
+A codebase, [agentic_triage_platform](https://github.com/dilipsamanta/agentic_triage_platform), implements this design, in Python, and runs on a local Kubernetes cluster (minikube), with a smoke test of 91 checks that covers who may call what, scope and the record's rules. Decisions marked as built or tested in these documents were checked against it.
+
+| Part | State |
+|---|---|
+| Intake, the incident record (Postgres), Redis, the `run_jobs` queue and the kill switch | Built |
+| agentgateway edge, internal and egress, with each caller's own identity and routes | Built |
+| Graph workers: supervisor, human gate and Executor, scaled by KEDA | Built. The supervisor uses the default plan (no model yet), and the Executor runs in dry-run mode |
+| The five specialists (Kubernetes, Metrics, Traces, Logs, Change), each with its own read-only MCP server | Built, with Prometheus, Jaeger and Loki as their stores |
+| The critic | Built |
+| A demo app that crash-loops after a bad change | Built, as the worked example's incident |
+| Notifier, approval endpoint (Slack), Verify, the model plan, the runbook server | Not built yet |
+
+The model calls are tested with placeholder credentials only: the gateways and the failure paths are tested, a real model answer is not.
 
 ## Core idea in one paragraph
 
