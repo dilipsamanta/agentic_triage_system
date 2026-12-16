@@ -45,6 +45,6 @@ flowchart LR
 
 ## Open questions
 
-1. ~~**Metrics store and its MCP server.**~~ **Proposed:** Prometheus with kube-state-metrics, read through a small read-only MCP server of our own ([decisions 19 and 20](../../09-decisions-and-tradeoffs.md)). Still open: the production store (long-term storage, high availability), and application metrics from the OTel Collector.
+1. ~~**Metrics store and its MCP server.**~~ Decided: Prometheus with kube-state-metrics, read through a small read-only MCP server of our own ([decisions 19 and 20](../../09-decisions-and-tradeoffs.md)). Still open: the production store (long-term storage, high availability), and application metrics from the OTel Collector.
 2. **Baseline windows.** The proposal is the hour before plus the same hour a day earlier. Weekly patterns may need a week-ago baseline.
-3. **Query limits.** **Proposed** starting values: 26 hours back at most, 6 hours per range query, 60 points and 10 series per range result, 20 series per instant result, and Prometheus's own 20 second timeout and 2 million samples per query. To tune on real incidents.
+3. **Query limits.** Starting values, to tune on real incidents: 26 hours back at most, 6 hours per range query, 60 points and 10 series per range result, 20 series per instant result, and Prometheus's own 20 second timeout and 2 million samples per query. To tune on real incidents.

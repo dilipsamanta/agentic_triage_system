@@ -55,9 +55,9 @@ sequenceDiagram
 | Direction | Outbound MCP, read-only. No write tools exist for this agent. |
 | Scope | Series labelled with the affected namespace and service, over the incident window plus a baseline before it (**Proposed:** the hour before, and the same hour one day earlier). Limits on series per query, query range and resolution, so a query cannot be expensive by accident. |
 | Who enforces scope | Three layers, none of them the model ([doc 04](../../04-tool-gateway-and-permissions.md#how-tool-calls-are-scoped)). **agentgateway internal**: only this agent's identity may reach its tool route, and only the listed tools. **The MCP server**: it checks each query before running it (below). **The metrics store**: it keeps only the allowed namespaces' series. The gateway cannot check the query itself, because agentgateway does not see a tool call's arguments when it authorizes it. |
-| Backend | **Proposed:** Prometheus, scraping each kubelet's cAdvisor (container memory, CPU, throttling) and kube-state-metrics (restarts, last termination reason, requests and limits, rollouts, autoscalers), only for the allowed namespaces. Read through a small read-only MCP server of our own ([decisions 19 and 20](../../09-decisions-and-tradeoffs.md)). Application metrics (traffic, errors, latency) are expected from the OTel Collector later. |
+| Backend | Prometheus, scraping each kubelet's cAdvisor (container memory, CPU, throttling) and kube-state-metrics (restarts, last termination reason, requests and limits, rollouts, autoscalers), only for the allowed namespaces. Read through a small read-only MCP server of our own ([decisions 19 and 20](../../09-decisions-and-tradeoffs.md)). Application metrics (traffic, errors, latency) are expected from the OTel Collector later. |
 
-**How a query is checked (Proposed).** The agent writes its own PromQL, so the server cannot rely on a fixed list of queries. For each query it:
+**How a query is checked.** The agent writes its own PromQL, so the server cannot rely on a fixed list of queries. For each query it:
 
 1. Refuses a namespace outside the allowed list.
 2. Asks Prometheus to parse the query, so there is no second PromQL parser that could read it differently.
