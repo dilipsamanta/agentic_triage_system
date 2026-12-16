@@ -128,11 +128,13 @@ Each agent's tools sit behind their own route on agentgateway internal (`/mcp/ku
 |---|---|
 | agentgateway internal | Only the owning agent's identity reaches its tool route; another agent, or the graph worker, gets 403. A rule names the agent's tools, so any other tool is hidden from its tool list and refused. Rate limit and timeout per route. Every call is logged with the caller |
 | The MCP server | Every tool takes the namespace, and any namespace outside the allowed list is refused. The server holds the backend credential, not the agent. Results are short summaries with caps, never raw objects |
-| The backend | Kubernetes: the MCP server's ServiceAccount holds a read-only role bound only in the allowed namespaces, with no Secrets, ConfigMaps, logs or `exec`. Metrics: the store keeps only the allowed namespaces' series |
+| The backend | Kubernetes: the MCP server's ServiceAccount holds a read-only role bound only in the allowed namespaces, with no Secrets, ConfigMaps, logs or `exec`. Metrics and traces: Prometheus and Jaeger keep only the allowed namespaces' data |
 
 **Why the gateway does not check the namespace.** agentgateway v1.8.1 offers `mcp.tool.arguments` to its authorization rules, but does not fill it in when it authorizes a call: tested on minikube, any rule that reads the arguments hid every tool or refused every call. A rule on the tool's name works. So the gateway decides who may call which tool, and the MCP server, which sees the arguments, decides on what. Whether the policy engine ([doc 10](10-assumptions-and-open-questions.md), question 5) can see the arguments is part of that open choice.
 
-**Free-form queries.** Where the agent writes the query itself (PromQL for metrics, and later the trace and log query languages), a namespace argument is not enough: the query could name another namespace. The Metrics MCP server has Prometheus parse each query and refuses it unless every series selector matches the call's namespace exactly and nothing reaches back more than 26 hours ([Metrics agent](graph-workers/metrics-agent/interactions.md#2-tools-through-agentgateway-internal)).
+**Free-form queries.** Where the agent writes the query itself (PromQL for metrics, and later the log query language), a namespace argument is not enough: the query could name another namespace. The Metrics MCP server has Prometheus parse each query and refuses it unless every series selector matches the call's namespace exactly and nothing reaches back more than 26 hours ([Metrics agent](graph-workers/metrics-agent/interactions.md#2-tools-through-agentgateway-internal)).
+
+**Searches the server builds.** Where the agent only fills in fields (service, operation, filters), the server builds the query and adds the namespace itself. The Traces MCP server adds `k8s.namespace.name=<namespace>` to every Jaeger search and removes any span from another namespace from what it returns, even inside one trace ([Traces agent](graph-workers/traces-agent/interactions.md#2-tools-through-agentgateway-internal)).
 
 **Still open:** the allowed list is the set of namespaces this system triages, not the one incident's namespace, so an agent working on an incident in one allowed namespace could read another. Binding each call to the incident's own namespace needs the incident in the call, checked against the task the supervisor sent ([doc 10](10-assumptions-and-open-questions.md), question 13).
 
@@ -140,7 +142,7 @@ Each agent's tools sit behind their own route on agentgateway internal (`/mcp/ku
 
 | Actor | Tools | Access | Scope |
 |---|---|---|---|
-| Traces agent | Trace store queries | Read-only | Affected service, incident time window |
+| Traces agent | Trace store searches (Jaeger, through the Traces MCP server) | Read-only, no credentials | Allowed namespace, added to every search and checked on every span; at most 26 hours back |
 | Metrics agent | Metrics store queries (PromQL, through the Metrics MCP server) | Read-only, no credentials | Allowed namespace, checked in every selector; at most 26 hours back |
 | Logs agent | Log store queries | Read-only | Affected namespace and service, row and time limits |
 | Kubernetes agent | Kubernetes API (get, list, events), through the Kubernetes MCP server | The MCP server's read-only ServiceAccount, no access to Secrets; the agent has none | Allowed namespace, checked by the MCP server and RBAC |

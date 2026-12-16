@@ -53,9 +53,24 @@ sequenceDiagram
 | | |
 |---|---|
 | Direction | Outbound MCP, read-only. No write tools exist for this agent. |
-| Scope | The affected service, including spans where it is the caller or the callee (one hop up and down), over the incident window plus a short baseline before it. At most a set number of traces per search (**Proposed:** 50). |
+| Scope | The incident's namespace: its services' spans, over the incident window plus the time before it, at most 26 hours back. The design's narrower aim is the affected service plus one hop up and down ([open question 2](README.md#open-questions)). At most 20 traces per search and 200 per summary window (starting values, to tune). |
 | Who enforces scope | The same three layers as every agent's tools, none of them the model ([doc 04](../../04-tool-gateway-and-permissions.md#how-tool-calls-are-scoped)): agentgateway internal lets only this agent's identity call its tools, and only those tools; its MCP server checks the namespace, service and time window on every call (including inside any query it writes); the backend's own permissions hold only what is allowed. The gateway cannot check the scope itself, because agentgateway does not see a tool call's arguments. |
-| Backend | Not chosen (for example Tempo or Jaeger, fed by the OTel Collector). |
+| Backend | Jaeger, fed over OTLP, read through a small read-only MCP server of our own ([decisions 19 and 21](../../09-decisions-and-tradeoffs.md)). Jaeger accepts spans only from the allowed namespaces and drops any span whose `k8s.namespace.name` is not allowed, so it stores nothing else. Services set that attribute from the Kubernetes downward API. |
+
+**How a call is scoped.** Trace searches are not a query language the agent writes, so the server builds every search itself:
+
+1. Refuses a namespace outside the allowed list.
+2. Adds `k8s.namespace.name=<namespace>` to every search, which Jaeger matches on the spans' resource attributes. The agent cannot set or override it.
+3. Checks every span it returns again and removes any span from another namespace, even inside a trace that crosses namespaces, saying how many were removed.
+4. Keeps windows within the last 26 hours and at most 6 hours wide.
+5. Accepts only plain service and operation names and 32-character trace IDs, so nothing reaches Jaeger's query string or path unchecked.
+
+| Tool (built first) | Returns |
+|---|---|
+| List services, list operations | What exists in the namespace, so the agent does not guess names |
+| Search traces | Up to 20 traces, one line each: root operation, duration, span count, version, and the error spans deepest first (where the failure starts). Filters: operation, errors only, minimum duration, attributes such as `service.version` |
+| Get trace | One trace's spans in start order, with offsets, durations, error messages and parents; at most 100 spans |
+| Summarize operations | Per operation: count, errors, error rate, p50, p95 and maximum latency, for the window and the same length of time just before it. Computed from a sample of up to 200 traces per window, and says so; span metrics would give exact rates later |
 
 **When it goes wrong**
 

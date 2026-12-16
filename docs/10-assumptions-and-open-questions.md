@@ -37,7 +37,7 @@ Numbers and choices below were picked as reasonable starting points. They are no
 11. **Channel model**: channel per incident or a shared channel with threads.
 12. **agentgateway deployments**: replica counts and zones for edge, internal and egress, the latency each hop adds, whether the policy engine runs once or beside each deployment, and that the deployed version supports every route used here (A2A, MCP, OpenAI-compatible embeddings and chat, HTTP).
 13. **Binding tool calls to the incident.** Tool calls are scoped to the namespaces this system triages, not to the one incident's namespace, because the agent's token names the agent, not the incident. Options: the supervisor passes a short-lived, signed scope with the task that the MCP server checks, or one tool route per incident namespace. Until then an agent could read another allowed namespace ([doc 04](04-tool-gateway-and-permissions.md#how-tool-calls-are-scoped)).
-14. **Production metrics store.** Prometheus is decided ([decision 20](09-decisions-and-tradeoffs.md)); still to choose long-term storage and high availability (for example Thanos or Mimir), and how application metrics from the OTel Collector reach it.
+14. **Production metrics and trace stores.** Prometheus and Jaeger are decided ([decisions 20 and 21](09-decisions-and-tradeoffs.md)). Still to choose: long-term storage and high availability for metrics (for example Thanos or Mimir), persistent storage for Jaeger, tail sampling so error traces are always kept, and the OTel Collector in front of both.
 
 ## Suggested rollout
 

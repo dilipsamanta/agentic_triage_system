@@ -45,6 +45,6 @@ flowchart LR
 
 ## Open questions
 
-1. **Trace store and its MCP server.** Not chosen.
-2. **One hop or more.** The proposal is the service plus its direct callers and callees. Wider scope finds more but costs more and widens what the agent can see.
+1. ~~**Trace store and its MCP server.**~~ Decided: Jaeger, read through a small read-only MCP server of our own ([decisions 19 and 21](../../09-decisions-and-tradeoffs.md)). Still open: the production setup (persistent storage), and the OTel Collector in front of it ([doc 10](../../10-assumptions-and-open-questions.md), question 14).
+2. **One hop or more.** The proposal is the service plus its direct callers and callees. Wider scope finds more but costs more and widens what the agent can see. Built first: every service in the incident's namespace, with spans from any other namespace removed, so a call into another namespace shows only as the caller's client span.
 3. **Sampling.** Whether error traces are always kept (tail sampling), which makes "no error traces" a real signal.
