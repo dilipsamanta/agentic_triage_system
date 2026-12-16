@@ -11,7 +11,7 @@ Assume every call can fail, hang or return something wrong. Assume every loop ca
 | Malformed model output | One repair attempt, then the step is marked failed. |
 | Telemetry gap (sampled-out traces, collector lag, store down) | Reported as unknown, never as healthy. |
 | Conflicting or weak evidence | Flagged to the critic and the human, not smoothed over. |
-| Model or provider outage | Fall back to a second model, then to plain runbook lookup. |
+| Model or provider outage | Fall back to a second model, then to plain runbook lookup. With OpenAI as the only provider for now, an OpenAI outage goes straight to the supervisor's default plan and runbook lookup. |
 | Worker pod dies mid-run | Its job lease in Postgres expires, another worker claims the job and resumes from the last checkpoint with the same incident ID. |
 | Graph run keeps failing | The start-run job is retried with backoff. After the attempt limit (assumed 3) it is marked dead and the on-call is paged. |
 | Redis down | Checkpoints and the semantic cache are unavailable. Intake falls back to the database unique key. Start-run jobs wait in the Postgres job table. If Redis stays down, escalate to a human. |

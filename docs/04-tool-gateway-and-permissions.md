@@ -37,7 +37,7 @@ What this gives:
 
 - **One place to see and control every interaction.** Identity, allow rules, rate limits and audit apply the same way to an LLM call, a tool call and an agent call.
 - **Agents cannot reach each other except through the internal gateway.** It allows A2A calls only from the supervisor to an agent, never from one agent to another, which enforces the supervisor pattern ([graph-workers/supervisor-pattern.md](graph-workers/supervisor-pattern.md)).
-- **Outside credentials stay in one place.** The egress gateway holds the LLM and other outbound API keys, so services never see them.
+- **Outside credentials stay in one place.** The LLM and other outbound API keys are Kubernetes Secrets that only the egress gateway's pods mount, so services never see them ([details](#what-agentgateway-egress-allows-and-where-its-credentials-live)).
 - **Smaller failures.** A flood of webhooks on the edge cannot slow down agent and tool calls on the internal gateway, and a bad egress route does not stop jobs, checkpoints or the incident record.
 
 What it costs:
@@ -101,6 +101,22 @@ sequenceDiagram
 | Who can make a token | Anyone allowed to create tokens for a ServiceAccount can act as it. Only cluster admins hold that right |
 | Network | Only pods labelled as gateway clients may connect, and the gateway may reach only the agent services and DNS. The network decides who can connect; the token decides what each may do |
 | Per route | The A2A marker (agent cards point back through the gateway), a rate limit and a 120 second timeout for one agent's round |
+
+### What agentgateway egress allows, and where its credentials live
+
+**Decided, and tested on a local cluster.** Egress identifies callers the same way, with a token made for the audience `agentgateway-egress`. A token for the internal gateway or the Kubernetes API is refused there, and an egress token is refused at internal.
+
+| Route | Goes to | Allowed callers | Model |
+|---|---|---|---|
+| Embeddings | OpenAI | Intake only | Always `text-embedding-3-small` |
+| Chat completions | OpenAI | The graph workers (supervisor) and the seven agent services | One chat model, set by the gateway |
+| Slack Web API | `slack.com/api` | The Notifier and the approval endpoint | |
+
+**The gateway sets the model**, whatever the caller asks for, so a caller, or a model's output, cannot switch to a more expensive model. Each route has its own rate limit and timeout, and every call is logged against the caller.
+
+**Credentials come from Kubernetes Secrets in the gateway's own namespace**: one for the OpenAI key, one for the Slack bot token. Only the gateway pods mount them, as files, and the gateway adds them to the outgoing call. A pod can only mount Secrets from its own namespace, so no service can read them, and a service that is compromised cannot leak a key it never had. In production the Secrets are filled from the secret manager (for example with External Secrets) and rotated there; the gateway pods restart to pick up a new value.
+
+**Only the egress gateway reaches the internet.** Its network policy allows HTTPS to public addresses only, not the cluster's private ranges. Every other pod's network policy leaves it no route out except through egress.
 
 Still open: the token names the workload, not the incident. The incident ID travels in the A2A task and is logged, and binding it to the call is part of the scope checks added with the tool routes.
 

@@ -32,7 +32,7 @@ Numbers and choices below were picked as reasonable starting points. They are no
 6. **Multi-cluster / multi-region**: one system or one per cluster? How is scope expressed?
 7. **Budgets**: dollar and token limits per incident, per severity.
 8. **Runbooks**: where they live, who owns them, how the critic matches them.
-9. **Model choice** per agent and the outage fallback.
+9. **Model choice** per agent. The provider is decided: OpenAI only, through agentgateway egress, which sets one chat model for every caller for now. Still open: a model per agent, and whether to add a second provider for an outage.
 10. **Data handling**: what the OTel Collector redacts before agents ever see it.
 11. **Channel model**: channel per incident or a shared channel with threads.
 12. **agentgateway deployments**: replica counts and zones for edge, internal and egress, the latency each hop adds, whether the policy engine runs once or beside each deployment, and that the deployed version supports every route used here (A2A, MCP, OpenAI-compatible embeddings and chat, HTTP).

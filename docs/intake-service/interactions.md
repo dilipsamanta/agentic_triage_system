@@ -78,7 +78,8 @@ Example of the parts Intake uses (values are made up):
 | Direction | Outbound call to the OpenAI embeddings API through the agentgateway egress deployment's OpenAI-compatible LLM route, request and response. |
 | What is sent | Short alert text: alert name, summary and key labels. No logs or telemetry. |
 | What comes back | One vector of 1536 numbers. |
-| Credentials | The OpenAI API key is held by the egress gateway, so Intake never sees it. If the deployed version cannot hold it, it goes in a Kubernetes Secret (see section 7). |
+| Credentials | The OpenAI API key is in a Kubernetes Secret in the egress gateway's namespace, mounted only by the gateway pods, so Intake never sees it ([doc 04](../04-tool-gateway-and-permissions.md#what-agentgateway-egress-allows-and-where-its-credentials-live)). |
+| Who may call | Intake identifies itself with its own token for the egress gateway. The embeddings route allows only Intake, and the gateway always sends `text-embedding-3-small`. Intake may not use the chat or Slack routes. |
 
 **Why this model**
 
@@ -178,7 +179,8 @@ This keeps Intake fast and means one Slack outage cannot block alert intake.
 | Piece | Use |
 |---|---|
 | Deployment and Service | Small Deployment behind a Service. More than one replica is safe because the database unique key handles races. |
-| Secret | Holds the webhook shared secret (or mTLS certificates). The OpenAI API key lives in the egress gateway. Postgres and Redis credentials for Intake's own users. |
+| Secret | Holds the webhook shared secret (or mTLS certificates). Postgres and Redis credentials for Intake's own users. The OpenAI API key is not here: it is a Secret in the egress gateway's namespace. |
+| ServiceAccount | Its identity at the egress gateway. No Kubernetes rights, and no API token mounted; its only token is one for the egress gateway. |
 | Network policy | Ingress only from the agentgateway edge deployment. Egress only to the agentgateway egress deployment (for OpenAI), Postgres, Redis and the OTel Collector ([doc 04](../04-tool-gateway-and-permissions.md#one-gateway-product-three-deployments)). |
 
 ## 8. OTel Collector (Intake's own telemetry)
