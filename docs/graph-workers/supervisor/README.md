@@ -62,6 +62,6 @@ The supervisor runs inside the graph worker pod, so it scales with the graph wor
 
 1. **Default plan per alert type,** used when the model is down or its plan is rejected ([interactions.md](interactions.md#4-llm-provider-through-agentgateway-egress)).
 2. **How human input reaches a running round.** The proposal is to read new human events before each plan, so a pause can take up to one round to apply.
-3. **Job kinds.** `resume` and `verify` jobs next to `start` need the new `run_jobs` unique key proposed in the approval endpoint docs.
+3. **Job kinds.** Built: `resume` and `verify` jobs next to `start`, each unique per incident, kind and the event that caused it.
 4. **Where runbooks live,** since the supervisor looks them up for the critic ([doc 10](../../10-assumptions-and-open-questions.md), question 8).
 5. **Budgets per severity** ([doc 10](../../10-assumptions-and-open-questions.md), question 7).

@@ -117,6 +117,8 @@ The Executor does not judge whether the fix worked. It hands Verify the step, th
 
 If Verify reopens the incident (at most 2 times), any new step goes through the human gate again with a new approval. A token is never reused.
 
+**Built** ([decision 26](../09-decisions-and-tradeoffs.md)): after "action executed" the supervisor queues Verify's delayed job. While the Executor runs in dry-run mode, a step that did not recover escalates instead of reopening, since nothing was changed.
+
 ## 8. OTel Collector
 
 The Executor reports through the graph worker's telemetry, directly to the Collector.

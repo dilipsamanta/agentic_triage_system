@@ -21,8 +21,9 @@ A codebase, [agentic_triage_platform](https://github.com/dilipsamanta/agentic_tr
 | Graph workers: supervisor, human gate and Executor, scaled by KEDA | Built. The supervisor uses the default plan (no model yet), and the Executor runs in dry-run mode |
 | The five specialists (Kubernetes, Metrics, Traces, Logs, Change), each with its own read-only MCP server | Built, with Prometheus, Jaeger and Loki as their stores |
 | The critic | Built |
+| Verify, which checks recovery after an approved step | Built. Its checks decide; the model only explains |
 | A demo app that crash-loops after a bad change | Built, as the worked example's incident |
-| Notifier, approval endpoint (Slack), Verify, the model plan, the runbook server | Not built yet |
+| Notifier, approval endpoint (Slack), the model plan, the runbook server | Not built yet |
 
 The model calls are tested with placeholder credentials only: the gateways and the failure paths are tested, a real model answer is not.
 

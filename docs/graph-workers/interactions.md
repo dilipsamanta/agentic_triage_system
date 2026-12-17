@@ -15,7 +15,7 @@ The graph worker runs the supervisor graph. The LLM agents run as separate A2A s
 | Executor node | Graph worker | None directly | Checkpoint | None (plain code) | MCP (internal): one approved write, with the approval token |
 | Traces, Metrics, Logs, Kubernetes, Change agents | Own agent services | None (get the snapshot in the A2A task) | None | Choosing queries, summarising | LLM (egress), MCP read-only tools scoped to the incident (internal) |
 | Critic | Own agent service | None (gets findings in the A2A task) | None | Ranking causes | LLM only, egress (no tools) |
-| Verify | Own agent service | None (gets the snapshot in the A2A task) | None | Judging recovery | LLM (egress), MCP read-only metric checks (internal) |
+| Verify | Own agent service | None (gets the snapshot in the A2A task) | None | Judging recovery | LLM (egress), MCP read-only metric and pod checks (internal) |
 
 LangGraph writes a checkpoint after every node in the worker. An A2A call to an agent is one step: its answer is checkpointed when it comes back. Agent services hold no state between calls.
 

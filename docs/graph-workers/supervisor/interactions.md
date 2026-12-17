@@ -55,7 +55,7 @@ sequenceDiagram
 | | |
 |---|---|
 | How it starts | A worker claims a job from `run_jobs` and invokes the graph for the incident ID. The supervisor is the first node ([graph-workers/interactions.md](../interactions.md#1-postgres-job-table)). |
-| Job kinds | `start` from Intake. **Proposed:** `resume` from the approval endpoint ([approval-endpoint](../../approval-endpoint/interactions.md#2-postgres-incident-record-and-run_jobs-read-and-write)) and `verify` from the supervisor itself (section 8). |
+| Job kinds | `start` from Intake, `resume` from the approval endpoint ([approval-endpoint](../../approval-endpoint/interactions.md#2-postgres-incident-record-and-run_jobs-read-and-write)) and `verify` from the supervisor itself (section 8). **Built:** all three; until the approval endpoint exists, a local script writes the decision and its resume job |
 | What it writes to `run_jobs` | Only the delayed `verify` job. The worker runtime, not the supervisor, extends the lease and marks jobs done. |
 
 ## 2. Postgres: incident record
@@ -145,9 +145,9 @@ These are the next nodes on the fixed path, not services. The supervisor only de
 
 | | |
 |---|---|
-| When | After "action executed". **Proposed:** the supervisor writes a delayed `verify` job for the end of the settle time and the graph pauses, so no worker waits ([verify/interactions.md](../verify/interactions.md#3-how-recovery-is-decided)). |
-| Task | The alert's rule, the executed step, its timing, before and after state, and the top hypothesis. |
-| On the verdict | Recovered: close. Not recovered: reopen with a new round, at most 2 times. Worse or inconclusive: escalate. Any new step needs a new approval ([verify/interactions.md](../verify/interactions.md#2-the-verdict)). |
+| When | After "action executed". **Built:** the supervisor writes a delayed `verify` job, due after the settle time and the window, and the graph pauses, so no worker waits ([verify/interactions.md](../verify/interactions.md#3-how-recovery-is-decided)). A verify job for another step, or one that arrives while the run waits for an approval, is ignored |
+| Task | The alert's rule, the executed step, its timing, before and after state, and the top hypothesis. Built: the alert name, namespace, service, step, runbook, top hypothesis, when the step ran, the settle time and window, and whether it was a dry run |
+| On the verdict | Recovered: close. Not recovered: reopen with a new round, at most 2 times. Worse or inconclusive: escalate. Any new step needs a new approval ([verify/interactions.md](../verify/interactions.md#2-the-verdict)). **Built,** and also: no verdict escalates as `verify_failed`, and a dry run that did not recover escalates instead of reopening |
 
 ## 9. Caps, budget and escalation
 

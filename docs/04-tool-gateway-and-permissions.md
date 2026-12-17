@@ -128,7 +128,7 @@ Each agent's tools sit behind their own route on agentgateway internal (`/mcp/ku
 
 | Layer | What it enforces |
 |---|---|
-| agentgateway internal | Only the owning agent's identity reaches its tool route; another agent, or the graph worker, gets 403. A rule names the agent's tools, so any other tool is hidden from its tool list and refused. Rate limit and timeout per route. Every call is logged with the caller |
+| agentgateway internal | Only the owning agent's identity reaches its tool route; another agent, or the graph worker, gets 403. A rule names the agent's tools, so any other tool is hidden from its tool list and refused. Verify is the one other caller: it may use the Metrics route's `query` tool and the Kubernetes route's `list_pods` tool, and no others. Rate limit and timeout per route. Every call is logged with the caller |
 | The MCP server | Every tool takes the namespace, and any namespace outside the allowed list is refused. The server holds the backend credential, not the agent. Results are short summaries with caps, never raw objects |
 | The backend | Kubernetes: the MCP server's ServiceAccount holds a read-only role bound only in the allowed namespaces, with no Secrets, ConfigMaps, logs or `exec`. Metrics, traces and logs: Prometheus, Jaeger and Loki keep only the allowed namespaces' data. Changes: the MCP server's ServiceAccount may only get and list Deployments and ReplicaSets, in the allowed namespaces |
 
@@ -150,6 +150,7 @@ Each agent's tools sit behind their own route on agentgateway internal (`/mcp/ku
 | Kubernetes agent | Kubernetes API (get, list, events), through the Kubernetes MCP server | The MCP server's read-only ServiceAccount, no access to Secrets; the agent has none | Allowed namespace, checked by the MCP server and RBAC |
 | Change agent | Deploy history: Kubernetes rollouts (built); GitOps, Helm, config, flags (later) | Read-only: get and list Deployments and ReplicaSets | Allowed namespace, last 2 hours by default, at most 26; secret-looking values hidden |
 | Critic | None (LLM route only) | Gets the findings in the A2A task. No database or telemetry access. | Incident |
+| Verify | Metrics store queries (`query`, through the Metrics MCP server) and Kubernetes pods (`list_pods`, through the Kubernetes MCP server) | Read-only, no credentials | Allowed namespace, checked by each MCP server; Verify builds each query from the incident's service |
 | Supervisor | Incident record | Only writer | Incident |
 | Executor | Pre-approved runbook steps: rollback, scale, restart | Write, only after approval | One namespace, no shell, no `exec` |
 | Notifier | Slack Web API | Post and edit messages | Incident channel |
