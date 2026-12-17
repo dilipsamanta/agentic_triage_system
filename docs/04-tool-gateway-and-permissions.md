@@ -54,6 +54,7 @@ More replicas protect against a pod, node or zone failing. They do not protect a
 - **Safe changes.** Routes and policies are validated in CI. A change goes to one deployment first (usually egress, the least critical), then the others. The last known-good config is kept ready to restore with one command.
 - **Certificates.** Expiry is monitored and alerts well before the date.
 - **An independent alarm.** Alertmanager has a rule on each gateway deployment's health that pages a human directly ([doc 05](05-failure-handling-and-loops.md)).
+- **Seeing what a gateway runs.** Each deployment's admin UI shows its routes, policies and backends, which helps when a call is refused. It listens only inside each pod, so no other pod can reach it; an engineer opens it with a port-forward. agentgateway shows every key as `<redacted>`, and the config comes from a read-only mount, so nothing changed in the UI sticks ([decision 27](09-decisions-and-tradeoffs.md)).
 
 ## What the gateway checks on a tool call
 

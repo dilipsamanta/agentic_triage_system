@@ -123,3 +123,4 @@ Keeping the edges deterministic means a confused or manipulated agent cannot ski
 | agentgateway | Three Deployments (edge, internal, egress), each with at least 3 replicas across zones, a PodDisruptionBudget and autoscaling. Config changes are validated in CI and rolled out one deployment at a time. Agents and tools accept traffic only from the internal gateway; outside calls leave only through egress (network policy). |
 | Redis | Managed or in-cluster with persistence on, plus a replica. Holds checkpoints and the semantic cache. |
 | Incident record | Postgres, outside Redis. Also holds the `run_jobs` table. |
+| Telemetry stores and their UIs | Prometheus, Jaeger and Loki, the stores the specialists read ([decisions 20 to 22](09-decisions-and-tradeoffs.md)). People look at them through Grafana (metrics and logs) and the Jaeger UI (traces), reached only by a port-forward; no pod can reach either ([decision 27](09-decisions-and-tradeoffs.md)). |
