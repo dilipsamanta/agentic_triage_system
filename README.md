@@ -54,7 +54,7 @@ Component folders, each with what the component talks to: [intake-service](docs/
 
 [![The agentic triage system as built: alerts enter through the edge gateway to Intake and Postgres; graph workers scaled by KEDA run the supervisor, human gate, Executor and Verify; every agent and tool call passes through the internal gateway; every model call leaves through the egress gateway; the only write goes from the Executor through the runbook MCP server to the Kubernetes API](docs/images/system-panorama.svg)](docs/images/system-panorama.svg)
 
-Every box is a workload or store from the [codebase](#codebase)'s deploy manifests, with its replica count. Arrows show who calls whom and what they carry. The yellow path is the only change triage can make to production: the Executor calls the runbook MCP server through agentgateway internal, and the server restarts one Deployment after checking the approval token itself. Dashed boxes are designed but not built yet. Click the picture for full size.
+Every box is a workload or store from the [codebase](#codebase)'s deploy manifests, with its replica count. Arrows show who calls whom and what they carry. The yellow path is the only change triage can make to production: the Executor calls the runbook MCP server through agentgateway internal, and the server restarts one Deployment after checking the approval token itself. Dashed boxes are designed but not built yet. Click the picture for full size, or open the [zoomable panorama](https://claude.ai/artifact/W66FybFXjyBqWbQNW8Jjvd) to zoom and pan around it, with each component's identity, connections and safeguards below.
 
 ## Technology assumptions
 
