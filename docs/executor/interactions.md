@@ -21,11 +21,12 @@ sequenceDiagram
   X->>AI: MCP read: is the target still in the state the proposal saw?
   X->>W: "action started" event (committed before the write)
   X->>AI: MCP write: runbook step + approval token + action ID
-  AI->>AI: verify token, identity, scope, kill switch
+  AI->>AI: check identity (graph worker) and tool name
   AI->>RS: forward
-  RS->>K: patch (rollback, scale or restart) with its own narrow RBAC
-  RS-->>X: accepted, before and after state
-  X->>AI: MCP read: wait for the rollout to finish (bounded)
+  RS->>RS: verify the token for this exact action, scope, action ID not already on the target
+  RS->>K: patch (restart today) with the action ID, against the version read, with its own narrow RBAC
+  RS-->>X: applied, or the earlier result
+  X->>AI: MCP read: wait for the rollout to finish (bounded, proposed, not built)
   X->>W: "action executed" event with the result
   W->>W: hand to Verify
 ```
@@ -54,7 +55,7 @@ Plain code, in order. Any failure stops the step, records why, and hands to the 
 5. **Target unchanged.** **Proposed:** a read call confirms the target is still in the state the proposal was based on, for example the deployment is still on the revision to roll back from. If someone already fixed it, or deployed again, the step is refused instead of undoing their work.
 6. **Not already run.** No "action started" event for this action ID.
 
-The internal gateway checks the token, the identity, the scope and the kill switch again on the call itself. The Executor's checks catch problems early and explain them. The gateway's checks are the ones that cannot be skipped.
+The write path checks again on the call itself. **Built** ([decision 28](../09-decisions-and-tradeoffs.md)): the internal gateway checks the identity and the tool name, and the runbook MCP server checks the token and the scope. The Executor's checks catch problems early and explain them. The checks on the call are the ones that cannot be skipped. The kill switch is not yet checked a second time on the call ([section 5](#5-kill-switch)).
 
 ## 3. agentgateway internal and the runbook MCP server
 
@@ -62,10 +63,12 @@ The internal gateway checks the token, the identity, the scope and the kill swit
 |---|---|
 | Direction | Outbound MCP, through the internal gateway. The Executor's only way to change anything. |
 | Who may call | Only the graph worker's identity may call write tools, and only with a valid approval token ([doc 04](../04-tool-gateway-and-permissions.md#permission-matrix)). Agents have no write tools at all. |
-| What the gateway checks | Token signature and expiry, that the token's action matches the call's arguments, identity, namespace scope, kill switch, and an audit entry. |
-| Runbook MCP server | **Proposed:** a small separate service that exposes each catalog step as one MCP tool, and holds the Kubernetes credentials. The Executor and the gateway never hold them. |
-| Its Kubernetes rights | **Proposed:** one ServiceAccount with a Role per allowed namespace: `patch` on Deployments and `deployments/scale`, nothing else. No `delete`, no `pods/exec`, no Secrets. |
-| Idempotency | The action ID travels with the call. The runbook server records it, so a repeated call returns the first result instead of acting twice. |
+| What the gateway checks | **Built:** the caller's identity (the graph worker only) and the tool name (only the runbook tools). agentgateway v1.8.1 does not see a tool call's arguments, so it cannot match the token to the action. The runbook server does that. |
+| Runbook MCP server | **Built:** a small separate service that exposes each catalog step as one MCP tool (`restart` today), plus `read_target` and `step_result`. It holds the Kubernetes credentials. The Executor and the gateway never hold them. |
+| What it checks | **Built:** on every write, the approval token for exactly this action. It rebuilds the action from the call's arguments, hashes it, and checks the signature, incident, action ID, hash and expiry with the public key only. If the key cannot be read, every write is refused. It also refuses namespaces outside its list and anything that is not a Kubernetes object name. |
+| Its Kubernetes rights | **Built:** one ServiceAccount, with a RoleBinding in each allowed namespace only: `get` and `patch` on Deployments, nothing else. No `delete`, no pods, no `pods/exec`, no Secrets. `deployments/scale` comes with the Scale step. |
+| Idempotency | **Built:** the action ID travels with the call. The server writes it on the Deployment in the same patch as the step (with the incident, the approver and the time), and the patch applies only to the Deployment as it was read. A repeated call, or a second replica, finds the action ID and returns the first result instead of acting twice. After a crash the Executor asks `step_result`, and escalates if the result is unknown. |
+| Target unchanged | **Built:** `read_target` returns the Deployment's uid, revision, replicas and images (spec, not status). The supervisor records it with the proposal, and the Executor compares it again just before the write. |
 
 **When it goes wrong**
 
@@ -98,13 +101,13 @@ Following [doc 10](../10-assumptions-and-open-questions.md#suggested-rollout), t
 | Who may change it | Only a person with the database admin login, for example with a one-line `UPDATE` or a small script. No service user may: not the graph workers, Intake, the Notifier or the approval endpoint. So it is switched without going through this system, and no agent, model or Slack button can turn it off. |
 | Who checks it | The Executor, reading the row right before every write, after the token check (it is check 2 of [section 2](#2-checks-before-the-write)). The workers' database user may only read it. |
 | If it cannot be read | It counts as on: a missing row, a failed query or no rights all refuse the step (fail closed). |
-| On the write call | The design also has the write path check it, so a bug in the Executor cannot skip it. A gateway policy cannot read a Postgres row by itself. **Proposed:** the runbook MCP server, the only holder of the Kubernetes write rights, reads the same row before every write; or the policy engine behind agentgateway internal does ([open questions](README.md#open-questions)). |
+| On the write call | The design also has the write path check it, so a bug in the Executor cannot skip it. A gateway policy cannot read a Postgres row by itself. **Proposed:** the runbook MCP server, the only holder of the Kubernetes write rights, reads the same row before every write; or the policy engine behind agentgateway internal does ([open questions](README.md#open-questions)). Not built yet: the runbook server is built without it, so today only the Executor reads the switch. |
 
 **Why Postgres and not a ConfigMap.** A ConfigMap mounted into the pods was tried first. The kubelet updates mounted ConfigMaps on its own sync period, so pods see a change at different times, up to about a minute apart. In a test, one pod saw the switch turned on and another did not, and an approved step ran 17 seconds after the switch was on. A row in Postgres is read live by every worker, so the switch holds on all of them at once. Postgres is already the store every worker depends on: if it is down, no write runs anyway.
 
 ## 6. Waiting for the rollout
 
-**Proposed:** after the write is accepted, the Executor waits for the rollout to finish, with a read call through the internal gateway, for at most a set time (for example 5 minutes).
+**Proposed, not built yet:** today the Executor records `applied` as soon as the runbook server's patch is accepted, and Verify's checks (pods ready, restarts stopped) see a rollout that did not finish. The design: after the write is accepted, the Executor waits for the rollout to finish, with a read call through the internal gateway, for at most a set time (for example 5 minutes).
 
 - **Rollout finished:** "action executed" with result `applied`, and the graph moves to Verify.
 - **Rollout stuck or failed** (pods not ready in time): result `failed`. The Executor does not undo on its own. It records the undo step, and the graph escalates. Undoing is another production change, so it needs its own approval.
@@ -117,7 +120,7 @@ The Executor does not judge whether the fix worked. It hands Verify the step, th
 
 If Verify reopens the incident (at most 2 times), any new step goes through the human gate again with a new approval. A token is never reused.
 
-**Built** ([decision 26](../09-decisions-and-tradeoffs.md)): after "action executed" the supervisor queues Verify's delayed job. While the Executor runs in dry-run mode, a step that did not recover escalates instead of reopening, since nothing was changed.
+**Built** ([decision 26](../09-decisions-and-tradeoffs.md)): after "action executed" the supervisor queues Verify's delayed job. The Executor writes through the runbook server by default (`EXECUTOR_MODE=runbook`). In dry-run mode, which records the command and changes nothing, a step that did not recover escalates instead of reopening.
 
 ## 8. OTel Collector
 

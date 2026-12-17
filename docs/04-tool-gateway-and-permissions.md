@@ -191,7 +191,7 @@ This space is moving quickly. Check the maturity of each piece before relying on
 
 1. agentgateway for identity, per-agent tool allowlists, scoping and audit logs.
 2. A policy engine (OPA or Cerbos, not decided) for the rules.
-3. One small custom piece: verify that a write call carries a valid Human-gate approval for that exact action. This can live in the Executor service or as a custom policy, because no gateway knows your approval flow.
+3. One small custom piece: verify that a write call carries a valid Human-gate approval for that exact action, because no gateway knows your approval flow. **Built** ([decision 28](09-decisions-and-tradeoffs.md)): the Executor checks it, and the runbook MCP server checks it again on every write, since agentgateway does not see a tool call's arguments.
 
 ## References
 

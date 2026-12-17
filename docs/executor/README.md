@@ -53,8 +53,8 @@ Solid arrows are calls. Dotted arrows are how the approval reaches the Executor 
 
 ## Open questions
 
-1. **Runbook MCP server.** The proposal is a small separate service that holds the Kubernetes rights. Build it, or use an existing Kubernetes MCP server restricted by the gateway ([interactions.md](interactions.md#3-agentgateway-internal-and-the-runbook-mcp-server))?
-2. **First step catalog and bounds.** Restart only at first, per [doc 10](../10-assumptions-and-open-questions.md#suggested-rollout). Scale limits per service, and which namespaces.
+1. **Runbook MCP server.** Decided and built ([decision 28](../09-decisions-and-tradeoffs.md)): a small separate service that holds the Kubernetes rights and checks the approval token itself ([interactions.md](interactions.md#3-agentgateway-internal-and-the-runbook-mcp-server)).
+2. **First step catalog and bounds.** Restart only at first, built in `payments`, per [doc 10](../10-assumptions-and-open-questions.md#suggested-rollout). Scale limits per service, and which namespaces.
 3. **GitOps-managed Deployments.** Rollback through Argo CD or Flux instead of the Kubernetes API, and who turns auto-sync back on ([interactions.md](interactions.md#4-step-catalog)).
 4. **How the write path reads the kill switch.** Where it lives is decided: one row in Postgres that the Executor reads before every write ([interactions.md](interactions.md#5-kill-switch)). Still open: whether the runbook MCP server or the policy engine behind agentgateway internal reads it a second time on the call.
 5. **Where runbooks live** and how a proposal names a catalog step ([doc 10](../10-assumptions-and-open-questions.md), question 8).
