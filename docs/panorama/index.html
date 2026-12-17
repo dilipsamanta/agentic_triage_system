@@ -1,0 +1,567 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agentic triage panorama</title>
+<meta name="claude:search" content="A wide architecture drawing of an agentic incident triage system on Kubernetes: gateways, Intake, Postgres, Redis, KEDA, graph workers, five specialist agents, a critic, Verify, MCP tool servers, a runbook server and the monitoring stores. Zoom the panorama in and out, drag around it or fit it to the screen, then read each component's identity, connections and safeguards below. Looks like an architect's monograph plate: black line drawing on white and concrete grey, one yellow path for the only write.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#1a1a19);--ink:light-dark(#111111,#ecebe7);--mute:light-dark(#55554f,#a9a8a2);--plane:light-dark(#d8d8d4,#262624);--card:light-dark(#ffffff,#1f1f1e);--shade:light-dark(#b9b9b4,#0c0c0b);--lit:light-dark(#f3f3f0,#34342f);--acc:#ffe600;--accink:#111}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(24px,3.5vw,56px);padding-inline:max(4vw,16px)}
+header{display:flex;flex-wrap:wrap;gap:12px 32px;align-items:end;justify-content:space-between}
+h1{font-weight:500;font-size:clamp(32px,4vw,48px);line-height:1.05;margin:0}
+header p{margin:8px 0 0;max-width:68ch;color:var(--mute)}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.ctl output{min-width:4.2em;text-align:center;font-size:16px;font-variant-numeric:tabular-nums}
+.ctl button.sq{width:44px;padding:0;font-size:22px;line-height:1}
+button{font:inherit;font-size:15px;min-height:44px;padding:0 18px;border:1.5px solid var(--ink);background:var(--card);color:var(--ink);border-radius:6px;cursor:pointer}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.pano{overflow:auto;max-height:82vh;background:var(--bg);border-block:1.5px solid var(--ink);cursor:grab;touch-action:pan-x pan-y;overscroll-behavior:contain}
+.pano.drag{cursor:grabbing}
+.pano svg{display:block;width:2800px;height:auto;max-width:none;user-select:none}
+figure{margin:0}figcaption{padding:12px max(4vw,16px);color:var(--mute);font-size:15px}
+svg text{font-family:"Hanken Grotesk",system-ui,sans-serif;fill:var(--ink)}
+.cluster{fill:none;stroke:var(--ink);stroke-width:2}
+.cl{font-size:15px;font-weight:700}
+.plane{fill:var(--plane)}.plane.open{fill:none;stroke:var(--mute)}
+.pl{font-size:13px;font-weight:700;fill:var(--mute)}
+.sh{fill:var(--shade)}
+.bx{fill:var(--card);stroke:var(--ink);stroke-width:1.5}
+.bx.in{fill:var(--lit)}.bx.todo{stroke-dasharray:5 4;fill:var(--plane)}.bx.note{fill:var(--plane);stroke:var(--mute)}
+.bx.acc{fill:var(--acc);stroke:#111;stroke-width:2}
+.lit{fill:var(--lit)}.lit.acc{fill:#fff59a}.lit.in{fill:var(--card)}
+.t{font-size:15px;font-weight:700}.s{font-size:12.5px}.bd{font-size:12.5px;fill:var(--mute)}
+.t.acc,.s.acc,.bd.acc{fill:var(--accink)}
+.ar{fill:none;stroke:var(--ink);stroke-width:1.6}
+.ar.acc{stroke:#c9b400;stroke-width:4}
+:root[data-theme=dark] .ar.acc{stroke:var(--acc)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .ar.acc{stroke:var(--acc)}}
+.al{font-size:12.5px;font-weight:500;paint-order:stroke;stroke:var(--bg);stroke-width:5px;stroke-linejoin:round}
+.al.acc{font-weight:700}
+#ah path{fill:var(--ink)}#ahy path{fill:#c9b400}
+h2{font-weight:500;font-size:clamp(24px,2.6vw,32px);line-height:1.1;margin:0 0 18px}
+ol{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:2px;background:var(--ink);border:2px solid var(--ink)}
+ol li{background:var(--bg);padding:14px 16px;display:grid;gap:4px}
+ol li:nth-child(8){background:var(--acc);color:var(--accink)}
+ol b{font-size:17px}ol span{font-size:15px}
+.wrap{max-width:1400px}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;vertical-align:top;padding:10px 12px;border-bottom:1px solid var(--plane)}
+thead th{border-bottom:2px solid var(--ink);font-size:14px;color:var(--mute);font-weight:500}
+tr.grp th{background:var(--plane);font-size:15px;padding:8px 12px}
+td:first-child{width:19%}td:nth-child(2){width:22%}td:nth-child(3){width:24%}
+.later{display:flex;flex-wrap:wrap;gap:8px}
+.later span{border:1.5px dashed var(--mute);border-radius:6px;padding:6px 12px;font-size:15px}
+@media(max-width:700px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7em;text-align:start;width:auto!important}.stack td::before{content:attr(data-l);float:inline-start;width:6.5em;margin-inline-start:-7em;color:var(--mute)}.stack tr.grp{display:block}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').tHead.rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head><body>
+<section class="band"><header>
+<div><h1>Agentic triage, end to end</h1>
+<p>An alert enters through one gateway. Five read-only specialists investigate through a second gateway. A person approves one exact step, and a separate server makes the only write.</p></div>
+<div class="ctl" role="group" aria-label="Zoom the panorama"><button id="zout" class="sq" aria-label="Zoom out">&minus;</button><output id="zval" aria-live="polite">100%</output><button id="zin" class="sq" aria-label="Zoom in">+</button><button id="zfit">Fit</button><button id="z100">100%</button></div>
+</header></section>
+<figure>
+<div class="pano" id="pano" tabindex="0" aria-label="Panorama: drag to move, Ctrl and scroll or pinch to zoom, plus and minus keys">
+<svg viewBox="0 0 2800 1420" role="img" aria-label="Architecture of the agentic triage system: alerts flow through the edge gateway to Intake and Postgres; graph workers scaled by KEDA run the supervisor, human gate, Executor and Verify; all agent and tool calls pass through the internal gateway; all model calls leave through the egress gateway; the only write goes from the Executor through runbook-mcp to the Kubernetes API.">
+<defs>
+<marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z"/></marker>
+<marker id="ahy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z"/></marker>
+</defs>
+<rect class="cluster" x="252" y="36" width="2238" height="1110" rx="10"/>
+<text class="cl" x="270" y="62">Kubernetes cluster (minikube profile "triage")</text>
+<text class="cl" x="20" y="62">Outside</text>
+<rect class="plane open" x="720" y="1176" width="1770" height="224" rx="4" stroke-dasharray="6 6"/>
+<text class="pl" x="732" y="1196">Internet, reached only through agentgateway egress</text>
+<rect class="sh" x="26" y="268" width="220" height="160" rx="6"/>
+<rect class="bx " x="20" y="262" width="220" height="160" rx="6"/>
+<rect class="lit " x="21.5" y="263.5" width="217" height="4" rx="2"/>
+<text class="t " x="32" y="286">Alert source</text>
+<text class="s " x="32" y="306">Alertmanager webhook v4</text>
+<text class="s " x="32" y="323">KubePodCrashLooping, checkout</text>
+<text class="s " x="32" y="340">today: make fire-alert</text>
+<text class="s " x="32" y="357">sends the edge API key</text>
+<rect class="sh" x="26" y="476" width="220" height="250" rx="6"/>
+<rect class="bx " x="20" y="470" width="220" height="250" rx="6"/>
+<rect class="lit " x="21.5" y="471.5" width="217" height="4" rx="2"/>
+<text class="t " x="32" y="494">On-call engineer</text>
+<text class="s " x="32" y="514">reads the evidence, decides</text>
+<text class="s " x="32" y="531">approves one exact action</text>
+<text class="s " x="32" y="548">today: make approve ID=…</text>
+<text class="s " x="32" y="565">later: a Slack button,</text>
+<text class="s " x="32" y="582">through the approval endpoint</text>
+<text class="s " x="32" y="599"></text>
+<text class="s " x="32" y="616">signs with approval-signing-key</text>
+<text class="s " x="32" y="633">(Secret, private)</text>
+<rect class="sh" x="286" y="1206" width="410" height="150" rx="6"/>
+<rect class="bx " x="280" y="1200" width="410" height="150" rx="6"/>
+<rect class="lit " x="281.5" y="1201.5" width="407" height="4" rx="2"/>
+<text class="t " x="292" y="1224">Engineer&#x27;s laptop</text>
+<text class="s " x="292" y="1244">make forward: kubectl port-forward only</text>
+<text class="s " x="292" y="1261">Grafana :3000, Jaeger UI :16686, Prometheus,</text>
+<text class="s " x="292" y="1278">Loki, Postgres, Redis, gateway admin UIs</text>
+<text class="s " x="292" y="1295">:15000 to :15002. Nothing else opens them.</text>
+<polyline class="ar " points="485,1200 485,1150" marker-end="url(#ah)"/>
+<text class="al" x="495" y="1180" text-anchor="start">port-forward</text>
+<rect class="plane" x="268" y="232" width="186" height="214" rx="4"/>
+<text class="pl" x="280" y="252">agentgateway-edge</text>
+<rect class="sh" x="288" y="268" width="158" height="172" rx="6"/>
+<rect class="bx " x="282" y="262" width="158" height="172" rx="6"/>
+<rect class="lit " x="283.5" y="263.5" width="155" height="4" rx="2"/>
+<text class="t " x="294" y="286">Edge gateway</text>
+<text class="s " x="294" y="306">v1.8.1, ×2</text>
+<text class="s " x="294" y="323">one route:</text>
+<text class="s " x="294" y="340">POST /v1/alerts/</text>
+<text class="s " x="294" y="357">  alertmanager</text>
+<text class="s " x="294" y="374">API key required</text>
+<text class="s " x="294" y="391">other paths 404</text>
+<text class="s " x="294" y="408">adds Intake token</text>
+<polyline class="ar " points="240,340 282,340" marker-end="url(#ah)"/>
+<rect class="plane" x="268" y="760" width="186" height="214" rx="4"/>
+<text class="pl" x="280" y="780">keda</text>
+<rect class="sh" x="288" y="798" width="158" height="166" rx="6"/>
+<rect class="bx " x="282" y="792" width="158" height="166" rx="6"/>
+<rect class="lit " x="283.5" y="793.5" width="155" height="4" rx="2"/>
+<text class="t " x="294" y="816">KEDA 2.21.1</text>
+<text class="s " x="294" y="836">counts ready</text>
+<text class="s " x="294" y="853">run_jobs as</text>
+<text class="s " x="294" y="870">triage_keda</text>
+<text class="s " x="294" y="887">(count only)</text>
+<text class="s " x="294" y="904"></text>
+<text class="s " x="294" y="921">scales workers 2 to 6</text>
+<text class="s " x="294" y="938">down after 3 min</text>
+<polyline class="ar " points="440,820 466,820 466,705 490,705" marker-end="url(#ah)"/>
+<text class="al" x="444" y="812" text-anchor="start">count</text>
+<polyline class="ar " points="360,958 360,990 905,990 905,962" marker-end="url(#ah)"/>
+<text class="al" x="620" y="984" text-anchor="middle">scales the graph workers, 2 to 6</text>
+<rect class="plane" x="470" y="232" width="1720" height="748" rx="4"/>
+<text class="pl" x="482" y="252">namespace triage</text>
+<rect class="sh" x="496" y="268" width="210" height="150" rx="6"/>
+<rect class="bx " x="490" y="262" width="210" height="150" rx="6"/>
+<rect class="lit " x="491.5" y="263.5" width="207" height="4" rx="2"/>
+<text class="t " x="502" y="286">Intake</text>
+<text class="bd " x="690" y="286" text-anchor="end">×2</text>
+<text class="s " x="502" y="306">Alertmanager webhook, no LLM</text>
+<text class="s " x="502" y="323">groups by alertname|</text>
+<text class="s " x="502" y="340">  namespace|service</text>
+<text class="s " x="502" y="357">new problem: incident +</text>
+<text class="s " x="502" y="374">  start job, one transaction</text>
+<polyline class="ar " points="440,300 490,300" marker-end="url(#ah)"/>
+<text class="al" x="465" y="292" text-anchor="middle">Intake token</text>
+<rect class="sh" x="496" y="458" width="210" height="272" rx="6"/>
+<rect class="bx " x="490" y="452" width="210" height="272" rx="6"/>
+<rect class="lit " x="491.5" y="453.5" width="207" height="4" rx="2"/>
+<text class="t " x="502" y="476">Postgres 17</text>
+<text class="s " x="502" y="496">incidents</text>
+<text class="s " x="502" y="513">incident_events (append-only)</text>
+<text class="s " x="502" y="530">run_jobs: start, resume, verify</text>
+<text class="s " x="502" y="547">  leases, retries, available_at</text>
+<text class="s " x="502" y="564">notifications</text>
+<text class="s " x="502" y="581">kill_switch (+ log)</text>
+<text class="s " x="502" y="598"></text>
+<text class="s " x="502" y="615">one login per service:</text>
+<text class="s " x="502" y="632">intake, graph_worker,</text>
+<text class="s " x="502" y="649">approval, keda, admin</text>
+<polyline class="ar " points="595,412 595,452" marker-end="url(#ah)"/>
+<text class="al" x="603" y="436" text-anchor="start">incident + job</text>
+<polyline class="ar " points="240,590 490,590" marker-end="url(#ah)"/>
+<text class="al" x="365" y="570" text-anchor="middle">approved event, signed</text>
+<text class="al" x="365" y="585" text-anchor="middle">token, resume job</text>
+<rect class="sh" x="496" y="774" width="210" height="100" rx="6"/>
+<rect class="bx " x="490" y="768" width="210" height="100" rx="6"/>
+<rect class="lit " x="491.5" y="769.5" width="207" height="4" rx="2"/>
+<text class="t " x="502" y="792">Redis 8</text>
+<text class="s " x="502" y="812">LangGraph checkpoints</text>
+<text class="s " x="502" y="829">per incident thread</text>
+<text class="s " x="502" y="846">TTL 7 days, refreshed on read</text>
+<rect class="sh" x="496" y="904" width="100" height="72" rx="6"/>
+<rect class="bx todo" x="490" y="898" width="100" height="72" rx="6"/>
+<rect class="lit todo" x="491.5" y="899.5" width="97" height="4" rx="2"/>
+<text class="t todo" x="502" y="922">Notifier</text>
+<text class="s todo" x="502" y="942">not built</text>
+<rect class="sh" x="606" y="904" width="100" height="72" rx="6"/>
+<rect class="bx todo" x="600" y="898" width="100" height="72" rx="6"/>
+<rect class="lit todo" x="601.5" y="899.5" width="97" height="4" rx="2"/>
+<text class="t todo" x="612" y="922">Approval</text>
+<text class="s todo" x="612" y="942">endpoint,</text>
+<text class="s todo" x="612" y="959">not built</text>
+<rect class="sh" x="746" y="260" width="340" height="710" rx="6"/>
+<rect class="bx " x="740" y="254" width="340" height="710" rx="6"/>
+<rect class="lit " x="741.5" y="255.5" width="337" height="4" rx="2"/>
+<text class="t " x="752" y="278">Graph workers</text>
+<text class="bd " x="1070" y="278" text-anchor="end">×2 to 6</text>
+<polyline class="ar " points="700,540 740,540" marker-end="url(#ah)" marker-start="url(#ah)"/>
+<text class="al" x="720" y="532" text-anchor="middle">jobs, events</text>
+<polyline class="ar " points="700,818 740,818" marker-end="url(#ah)" marker-start="url(#ah)"/>
+<text class="al" x="720" y="810" text-anchor="middle">state</text>
+<rect class="sh" x="762" y="296" width="308" height="78" rx="6"/>
+<rect class="bx in" x="756" y="290" width="308" height="78" rx="6"/>
+<rect class="lit in" x="757.5" y="291.5" width="305" height="4" rx="2"/>
+<text class="t in" x="768" y="314">Job loop</text>
+<text class="s in" x="768" y="334">LISTEN run_jobs, claim with a 60 s lease,</text>
+<text class="s in" x="768" y="351">heartbeat 20 s, retry 3 times</text>
+<rect class="sh" x="762" y="392" width="308" height="150" rx="6"/>
+<rect class="bx in" x="756" y="386" width="308" height="150" rx="6"/>
+<rect class="lit in" x="757.5" y="387.5" width="305" height="4" rx="2"/>
+<text class="t in" x="768" y="410">Supervisor</text>
+<text class="s in" x="768" y="430">plan: every specialist over the alert window</text>
+<text class="s in" x="768" y="447">  (the gpt-6-luna plan route is ready)</text>
+<text class="s in" x="768" y="464">fan out to 5 specialists over A2A</text>
+<text class="s in" x="768" y="481">ask the critic; another round, or a cause</text>
+<text class="s in" x="768" y="498">propose one catalog step: restart, with</text>
+<text class="s in" x="768" y="515">  the target&#x27;s state from read_target</text>
+<rect class="sh" x="762" y="560" width="308" height="96" rx="6"/>
+<rect class="bx in" x="756" y="554" width="308" height="96" rx="6"/>
+<rect class="lit in" x="757.5" y="555.5" width="305" height="4" rx="2"/>
+<text class="t in" x="768" y="578">Human gate</text>
+<text class="s in" x="768" y="598">interrupt(); approval_requested</text>
+<text class="s in" x="768" y="615">expires in 15 min; a resume job</text>
+<text class="s in" x="768" y="632">  continues the run from Redis</text>
+<rect class="sh" x="762" y="674" width="308" height="178" rx="6"/>
+<rect class="bx in" x="756" y="668" width="308" height="178" rx="6"/>
+<rect class="lit in" x="757.5" y="669.5" width="305" height="4" rx="2"/>
+<text class="t in" x="768" y="692">Executor</text>
+<text class="s in" x="768" y="712">1 token: Ed25519, exact action hash</text>
+<text class="s in" x="768" y="729">2 kill switch off (fails closed)</text>
+<text class="s in" x="768" y="746">3 incident open, no person took over</text>
+<text class="s in" x="768" y="763">4 in the catalog, allowed namespace</text>
+<text class="s in" x="768" y="780">5 target unchanged since the proposal</text>
+<text class="s in" x="768" y="797">6 not already started</text>
+<text class="s in" x="768" y="814">action_started → restart → action_executed</text>
+<rect class="sh" x="762" y="870" width="308" height="88" rx="6"/>
+<rect class="bx in" x="756" y="864" width="308" height="88" rx="6"/>
+<rect class="lit in" x="757.5" y="865.5" width="305" height="4" rx="2"/>
+<text class="t in" x="768" y="888">Verify job</text>
+<text class="s in" x="768" y="908">due after 5 min settle + 10 min window</text>
+<text class="s in" x="768" y="925">recovered closes; not recovered reopens</text>
+<text class="s in" x="768" y="942">  (twice at most); worse escalates</text>
+<polyline class="ar " points="910,368 910,386" marker-end="url(#ah)"/>
+<polyline class="ar " points="910,536 910,554" marker-end="url(#ah)"/>
+<polyline class="ar " points="910,650 910,668" marker-end="url(#ah)"/>
+<polyline class="ar " points="910,846 910,864" marker-end="url(#ah)"/>
+<rect class="sh" x="1116" y="268" width="250" height="152" rx="6"/>
+<rect class="bx " x="1110" y="262" width="250" height="152" rx="6"/>
+<rect class="lit " x="1111.5" y="263.5" width="247" height="4" rx="2"/>
+<text class="t " x="1122" y="286">Kubernetes agent</text>
+<text class="bd " x="1350" y="286" text-anchor="end">×2</text>
+<text class="s " x="1122" y="306">specialist, A2A</text>
+<text class="s " x="1122" y="323">5 tools: list_pods, list_events,</text>
+<text class="s " x="1122" y="340">get_deployment, list_replicasets,</text>
+<text class="s " x="1122" y="357">list_autoscalers</text>
+<text class="s " x="1122" y="374">→ typed finding</text>
+<rect class="sh" x="1116" y="438" width="250" height="152" rx="6"/>
+<rect class="bx " x="1110" y="432" width="250" height="152" rx="6"/>
+<rect class="lit " x="1111.5" y="433.5" width="247" height="4" rx="2"/>
+<text class="t " x="1122" y="456">Metrics agent</text>
+<text class="bd " x="1350" y="456" text-anchor="end">×2</text>
+<text class="s " x="1122" y="476">specialist, A2A</text>
+<text class="s " x="1122" y="493">4 tools: list_metrics,</text>
+<text class="s " x="1122" y="510">label_values, query, query_range</text>
+<text class="s " x="1122" y="527">scoped to the namespace</text>
+<text class="s " x="1122" y="544">→ typed finding</text>
+<rect class="sh" x="1116" y="608" width="250" height="152" rx="6"/>
+<rect class="bx " x="1110" y="602" width="250" height="152" rx="6"/>
+<rect class="lit " x="1111.5" y="603.5" width="247" height="4" rx="2"/>
+<text class="t " x="1122" y="626">Traces agent</text>
+<text class="bd " x="1350" y="626" text-anchor="end">×2</text>
+<text class="s " x="1122" y="646">specialist, A2A</text>
+<text class="s " x="1122" y="663">5 tools: list_services, list_ops,</text>
+<text class="s " x="1122" y="680">search_traces, get_trace,</text>
+<text class="s " x="1122" y="697">summarize_operations</text>
+<text class="s " x="1122" y="714">→ typed finding</text>
+<rect class="sh" x="1116" y="778" width="250" height="152" rx="6"/>
+<rect class="bx " x="1110" y="772" width="250" height="152" rx="6"/>
+<rect class="lit " x="1111.5" y="773.5" width="247" height="4" rx="2"/>
+<text class="t " x="1122" y="796">Logs agent</text>
+<text class="bd " x="1350" y="796" text-anchor="end">×2</text>
+<text class="s " x="1122" y="816">specialist, A2A</text>
+<text class="s " x="1122" y="833">4 tools: list_sources, search_logs,</text>
+<text class="s " x="1122" y="850">summarize_patterns,</text>
+<text class="s " x="1122" y="867">last_lines_before_exit</text>
+<text class="s " x="1122" y="884">→ typed finding</text>
+<rect class="sh" x="1386" y="268" width="250" height="152" rx="6"/>
+<rect class="bx " x="1380" y="262" width="250" height="152" rx="6"/>
+<rect class="lit " x="1381.5" y="263.5" width="247" height="4" rx="2"/>
+<text class="t " x="1392" y="286">Change agent</text>
+<text class="bd " x="1620" y="286" text-anchor="end">×2</text>
+<text class="s " x="1392" y="306">specialist, A2A</text>
+<text class="s " x="1392" y="323">3 tools: list_changes,</text>
+<text class="s " x="1392" y="340">get_rollout, diff_revisions</text>
+<text class="s " x="1392" y="357">what changed and when</text>
+<text class="s " x="1392" y="374">→ typed finding</text>
+<rect class="sh" x="1386" y="438" width="250" height="152" rx="6"/>
+<rect class="bx " x="1380" y="432" width="250" height="152" rx="6"/>
+<rect class="lit " x="1381.5" y="433.5" width="247" height="4" rx="2"/>
+<text class="t " x="1392" y="456">Critic</text>
+<text class="bd " x="1620" y="456" text-anchor="end">×2</text>
+<text class="s " x="1392" y="476">no tools, one token (model)</text>
+<text class="s " x="1392" y="493">checks citations, ranks causes</text>
+<text class="s " x="1392" y="510">fix only from a runbook</text>
+<text class="s " x="1392" y="527">high confidence needs two</text>
+<text class="s " x="1392" y="544">  specialists; asks ≤3 narrow requests</text>
+<rect class="sh" x="1386" y="608" width="250" height="152" rx="6"/>
+<rect class="bx " x="1380" y="602" width="250" height="152" rx="6"/>
+<rect class="lit " x="1381.5" y="603.5" width="247" height="4" rx="2"/>
+<text class="t " x="1392" y="626">Verify</text>
+<text class="bd " x="1620" y="626" text-anchor="end">×2</text>
+<text class="s " x="1392" y="646">checks decide, model explains</text>
+<text class="s " x="1392" y="663">tools: query, list_pods only</text>
+<text class="s " x="1392" y="680">alert clear, pods ready,</text>
+<text class="s " x="1392" y="697">no new OOM, restarts stopped,</text>
+<text class="s " x="1392" y="714">not worse than before</text>
+<rect class="sh" x="1386" y="778" width="250" height="152" rx="6"/>
+<rect class="bx note" x="1380" y="772" width="250" height="152" rx="6"/>
+<rect class="lit note" x="1381.5" y="773.5" width="247" height="4" rx="2"/>
+<text class="t note" x="1392" y="796">Every agent</text>
+<text class="s note" x="1392" y="816">own ServiceAccount and token</text>
+<text class="s note" x="1392" y="833">no Kubernetes or store</text>
+<text class="s note" x="1392" y="850">  credentials of its own</text>
+<text class="s note" x="1392" y="867">tools only through the gateway</text>
+<text class="s note" x="1392" y="884">models only through egress</text>
+<rect class="sh" x="1676" y="268" width="500" height="104" rx="6"/>
+<rect class="bx acc" x="1670" y="262" width="500" height="104" rx="6"/>
+<rect class="lit acc" x="1671.5" y="263.5" width="497" height="4" rx="2"/>
+<text class="t acc" x="1682" y="286">runbook-mcp: the only write path</text>
+<text class="bd acc" x="2160" y="286" text-anchor="end">×2</text>
+<text class="s acc" x="1682" y="306">read_target, restart, step_result. Checks the approval token itself, for the exact action,</text>
+<text class="s acc" x="1682" y="323">with the public key (ConfigMap approval-verify-key). get + patch Deployments,</text>
+<text class="s acc" x="1682" y="340">payments only. Writes the action ID on the Deployment: runs at most once.</text>
+<rect class="sh" x="1676" y="386" width="500" height="88" rx="6"/>
+<rect class="bx " x="1670" y="380" width="500" height="88" rx="6"/>
+<rect class="lit " x="1671.5" y="381.5" width="497" height="4" rx="2"/>
+<text class="t " x="1682" y="404">kubernetes-mcp</text>
+<text class="bd " x="2160" y="404" text-anchor="end">×2</text>
+<text class="s " x="1682" y="424">read-only: pods, events, Deployments, ReplicaSets, HPAs, per allowed namespace.</text>
+<text class="s " x="1682" y="441">No Secrets, logs or exec. Summaries, not raw objects. Paced against the API.</text>
+<rect class="sh" x="1676" y="488" width="500" height="88" rx="6"/>
+<rect class="bx " x="1670" y="482" width="500" height="88" rx="6"/>
+<rect class="lit " x="1671.5" y="483.5" width="497" height="4" rx="2"/>
+<text class="t " x="1682" y="506">change-mcp</text>
+<text class="bd " x="2160" y="506" text-anchor="end">×2</text>
+<text class="s " x="1682" y="526">rollout history: ReplicaSets, change-cause, revision diffs.</text>
+<text class="s " x="1682" y="543">payments only; odd names refused; no pods or Secrets.</text>
+<rect class="sh" x="1676" y="590" width="500" height="88" rx="6"/>
+<rect class="bx " x="1670" y="584" width="500" height="88" rx="6"/>
+<rect class="lit " x="1671.5" y="585.5" width="497" height="4" rx="2"/>
+<text class="t " x="1682" y="608">metrics-mcp</text>
+<text class="bd " x="2160" y="608" text-anchor="end">×2</text>
+<text class="s " x="1682" y="628">Prometheus parses every query: each selector must name the call&#x27;s namespace,</text>
+<text class="s " x="1682" y="645">and look back at most 26 hours. Unscoped or other-namespace queries refused.</text>
+<rect class="sh" x="1676" y="692" width="500" height="88" rx="6"/>
+<rect class="bx " x="1670" y="686" width="500" height="88" rx="6"/>
+<rect class="lit " x="1671.5" y="687.5" width="497" height="4" rx="2"/>
+<text class="t " x="1682" y="710">traces-mcp</text>
+<text class="bd " x="2160" y="710" text-anchor="end">×2</text>
+<text class="s " x="1682" y="730">Jaeger searches pinned to the call&#x27;s namespace;</text>
+<text class="s " x="1682" y="747">filter overrides and other namespaces refused.</text>
+<rect class="sh" x="1676" y="794" width="500" height="88" rx="6"/>
+<rect class="bx " x="1670" y="788" width="500" height="88" rx="6"/>
+<rect class="lit " x="1671.5" y="789.5" width="497" height="4" rx="2"/>
+<text class="t " x="1682" y="812">logs-mcp</text>
+<text class="bd " x="2160" y="812" text-anchor="end">×2</text>
+<text class="s " x="1682" y="832">Loki queries must select the call&#x27;s namespace; selector break-outs refused.</text>
+<text class="s " x="1682" y="849">Secrets already redacted by the collector.</text>
+<rect class="sh" x="1676" y="894" width="500" height="72" rx="6"/>
+<rect class="bx note" x="1670" y="888" width="500" height="72" rx="6"/>
+<rect class="lit note" x="1671.5" y="889.5" width="497" height="4" rx="2"/>
+<text class="t note" x="1682" y="912">Gateway checks for every tool call</text>
+<text class="s note" x="1682" y="932">jwt.sub: who calls · mcp.tool.name: which tools it may call</text>
+<rect class="plane" x="720" y="70" width="1470" height="140" rx="4"/>
+<text class="pl" x="732" y="90">agentgateway-internal</text>
+<rect class="sh" x="742" y="102" width="1440" height="102" rx="6"/>
+<rect class="bx " x="736" y="96" width="1440" height="102" rx="6"/>
+<rect class="lit " x="737.5" y="97.5" width="1437" height="4" rx="2"/>
+<text class="t " x="748" y="120">Internal gateway, v1.8.1, ×2</text>
+<text class="s " x="748" y="140">A2A routes /a2a/kubernetes, metrics, traces, logs, change, critic, verify: only the graph worker may call them</text>
+<text class="s " x="748" y="157">MCP routes /mcp/kubernetes, metrics, traces, logs, change: each agent only its own tools · /mcp/runbook: graph worker only</text>
+<text class="s " x="748" y="174">every caller shows its projected ServiceAccount token (jwt.sub) · per-route rate limits and timeouts · admin UI on :15000</text>
+<polyline class="ar " points="830,254 830,198" marker-end="url(#ah)"/>
+<text class="al" x="838" y="232" text-anchor="start">A2A tasks</text>
+<polyline class="ar acc" points="1000,254 1000,198" marker-end="url(#ahy)"/>
+<text class="al acc" x="1008" y="232">MCP /mcp/runbook</text>
+<polyline class="ar " points="1235,198 1235,262" marker-end="url(#ah)"/>
+<text class="al" x="1227" y="236" text-anchor="end">A2A in</text>
+<polyline class="ar " points="1505,198 1505,262" marker-end="url(#ah)"/>
+<text class="al" x="1497" y="236" text-anchor="end">A2A in</text>
+<polyline class="ar " points="1330,262 1330,198" marker-end="url(#ah)"/>
+<text class="al" x="1338" y="236" text-anchor="start">MCP out</text>
+<polyline class="ar " points="1600,262 1600,198" marker-end="url(#ah)"/>
+<text class="al" x="1608" y="236" text-anchor="start">MCP out</text>
+<polyline class="ar acc" points="2040,198 2040,262" marker-end="url(#ahy)"/>
+<text class="al acc" x="2048" y="236">restart + token</text>
+<polyline class="ar " points="1790,198 1790,262" marker-end="url(#ah)"/>
+<rect class="plane" x="720" y="1000" width="1470" height="130" rx="4"/>
+<text class="pl" x="732" y="1020">agentgateway-egress</text>
+<rect class="sh" x="742" y="1032" width="1440" height="92" rx="6"/>
+<rect class="bx " x="736" y="1026" width="1440" height="92" rx="6"/>
+<rect class="lit " x="737.5" y="1027.5" width="1437" height="4" rx="2"/>
+<text class="t " x="748" y="1050">Egress gateway, v1.8.1, ×2: the only way out to the internet</text>
+<text class="s " x="748" y="1070">/v1/chat/completions → gpt-5.5 (critic, Verify) · /mid → gpt-6.2-sol (5 specialists) · /small → gpt-6-luna (graph worker plan)</text>
+<text class="s " x="748" y="1087">/v1/embeddings (Intake) · /slack/api → slack.com (Notifier, approval endpoint) · keys from Secrets, added here; callers never hold them</text>
+<polyline class="ar " points="1000,964 1000,1026" marker-end="url(#ah)"/>
+<text class="al" x="1008" y="1000" text-anchor="start">plan</text>
+<polyline class="ar " points="1235,924 1235,1026" marker-end="url(#ah)"/>
+<text class="al" x="1243" y="980" text-anchor="start">/mid</text>
+<polyline class="ar " points="1505,924 1505,1026" marker-end="url(#ah)"/>
+<text class="al" x="1513" y="980" text-anchor="start">/v1 chat, /mid</text>
+<polyline class="ar " points="1300,1118 1300,1236" marker-end="url(#ah)"/>
+<text class="al" x="1308" y="1180" text-anchor="start">API key added</text>
+<polyline class="ar " points="1900,1118 1900,1236" marker-end="url(#ah)"/>
+<text class="al" x="1908" y="1180" text-anchor="start">bot token added</text>
+<rect class="sh" x="1126" y="1242" width="380" height="120" rx="6"/>
+<rect class="bx " x="1120" y="1236" width="380" height="120" rx="6"/>
+<rect class="lit " x="1121.5" y="1237.5" width="377" height="4" rx="2"/>
+<text class="t " x="1132" y="1260">OpenAI API</text>
+<text class="s " x="1132" y="1280">gpt-5.5: critic and Verify</text>
+<text class="s " x="1132" y="1297">gpt-6.2-sol: the five specialists</text>
+<text class="s " x="1132" y="1314">gpt-6-luna: the plan (route ready)</text>
+<text class="s " x="1132" y="1331">placeholder key until you add yours</text>
+<rect class="sh" x="1726" y="1242" width="380" height="120" rx="6"/>
+<rect class="bx " x="1720" y="1236" width="380" height="120" rx="6"/>
+<rect class="lit " x="1721.5" y="1237.5" width="377" height="4" rx="2"/>
+<text class="t " x="1732" y="1260">Slack Web API</text>
+<text class="s " x="1732" y="1280">chat.postMessage, interactive buttons</text>
+<text class="s " x="1732" y="1297">for the Notifier and approval endpoint</text>
+<text class="s " x="1732" y="1314">placeholder token; neither is built yet</text>
+<rect class="plane" x="2206" y="70" width="270" height="140" rx="4"/>
+<text class="pl" x="2218" y="90">namespace payments</text>
+<rect class="sh" x="2226" y="102" width="244" height="102" rx="6"/>
+<rect class="bx " x="2220" y="96" width="244" height="102" rx="6"/>
+<rect class="lit " x="2221.5" y="97.5" width="241" height="4" rx="2"/>
+<text class="t " x="2232" y="120">checkout 1.4.0 (demo)</text>
+<text class="bd " x="2454" y="120" text-anchor="end">×2</text>
+<text class="s " x="2232" y="140">leaks memory, OOMKilled at 128Mi,</text>
+<text class="s " x="2232" y="157">crash-loops · traces OTLP to Jaeger</text>
+<text class="s " x="2232" y="174">rolled by the restart</text>
+<rect class="sh" x="2226" y="268" width="244" height="304" rx="6"/>
+<rect class="bx " x="2220" y="262" width="244" height="304" rx="6"/>
+<rect class="lit " x="2221.5" y="263.5" width="241" height="4" rx="2"/>
+<text class="t " x="2232" y="286">Kubernetes API</text>
+<text class="s " x="2232" y="306"></text>
+<text class="s " x="2232" y="323">kubernetes-mcp reads pods,</text>
+<text class="s " x="2232" y="340">  events, Deployments, HPAs</text>
+<text class="s " x="2232" y="357">change-mcp reads rollouts</text>
+<text class="s " x="2232" y="374">runbook-mcp patches the</text>
+<text class="s " x="2232" y="391">  Deployment&#x27;s pod template</text>
+<text class="s " x="2232" y="408">  (restartedAt, action ID)</text>
+<text class="s " x="2232" y="425"></text>
+<text class="s " x="2232" y="442">RBAC by RoleBinding in</text>
+<text class="s " x="2232" y="459">allowed namespaces only</text>
+<text class="s " x="2232" y="476"></text>
+<text class="s " x="2232" y="493">NetworkPolicy: only tool</text>
+<text class="s " x="2232" y="510">servers reach it</text>
+<polyline class="ar " points="2342,262 2342,198" marker-end="url(#ah)"/>
+<text class="al" x="2350" y="232" text-anchor="start">rollout</text>
+<polyline class="ar acc" points="2170,300 2220,300" marker-end="url(#ahy)"/>
+<polyline class="ar " points="2170,420 2220,420" marker-end="url(#ah)"/>
+<polyline class="ar " points="2170,520 2220,520" marker-end="url(#ah)"/>
+<rect class="plane" x="2206" y="576" width="270" height="556" rx="4"/>
+<text class="pl" x="2218" y="596">namespace monitoring</text>
+<rect class="sh" x="2226" y="608" width="244" height="82" rx="6"/>
+<rect class="bx " x="2220" y="602" width="244" height="82" rx="6"/>
+<rect class="lit " x="2221.5" y="603.5" width="241" height="4" rx="2"/>
+<text class="t " x="2232" y="626">Prometheus 3.17</text>
+<text class="s " x="2232" y="646">scrapes kubelet cAdvisor,</text>
+<text class="s " x="2232" y="663">kube-state-metrics · 2 days</text>
+<rect class="sh" x="2226" y="708" width="244" height="82" rx="6"/>
+<rect class="bx " x="2220" y="702" width="244" height="82" rx="6"/>
+<rect class="lit " x="2221.5" y="703.5" width="241" height="4" rx="2"/>
+<text class="t " x="2232" y="726">Jaeger 2.23</text>
+<text class="s " x="2232" y="746">OTLP in on :4318 · UI :16686</text>
+<text class="s " x="2232" y="763">only traces-mcp may query</text>
+<rect class="sh" x="2226" y="808" width="244" height="82" rx="6"/>
+<rect class="bx " x="2220" y="802" width="244" height="82" rx="6"/>
+<rect class="lit " x="2221.5" y="803.5" width="241" height="4" rx="2"/>
+<text class="t " x="2232" y="826">Loki 3.7</text>
+<text class="s " x="2232" y="846">48 h retention</text>
+<text class="s " x="2232" y="863">only logs-mcp may query</text>
+<rect class="sh" x="2226" y="908" width="244" height="110" rx="6"/>
+<rect class="bx " x="2220" y="902" width="244" height="110" rx="6"/>
+<rect class="lit " x="2221.5" y="903.5" width="241" height="4" rx="2"/>
+<text class="t " x="2232" y="926">Grafana 13.3</text>
+<text class="s " x="2232" y="946">Prometheus + Loki sources</text>
+<text class="s " x="2232" y="963">anonymous Viewer + Explore</text>
+<text class="s " x="2232" y="980">admin login in a Secret</text>
+<text class="s " x="2232" y="997">no ingress: port-forward only</text>
+<rect class="sh" x="2226" y="1036" width="244" height="90" rx="6"/>
+<rect class="bx " x="2220" y="1030" width="244" height="90" rx="6"/>
+<rect class="lit " x="2221.5" y="1031.5" width="241" height="4" rx="2"/>
+<text class="t " x="2232" y="1054">Log collector</text>
+<text class="s " x="2232" y="1074">OTel Collector DaemonSet</text>
+<text class="s " x="2232" y="1091">every node&#x27;s pod logs, secrets</text>
+<text class="s " x="2232" y="1108">redacted → Loki (log-collection)</text>
+<polyline class="ar " points="2170,626 2220,626" marker-end="url(#ah)"/>
+<polyline class="ar " points="2170,728 2220,728" marker-end="url(#ah)"/>
+<polyline class="ar " points="2170,830 2220,830" marker-end="url(#ah)"/>
+<polyline class="ar " points="2342,1030 2342,884" marker-end="url(#ah)"/>
+</svg></div>
+<figcaption>Every box is a running workload or store from the deploy manifests; ×2 is its replica count. Arrows show who calls whom. The yellow path is the only change triage can make to production: the Executor calls runbook-mcp through the internal gateway, which patches one Deployment. Dashed boxes are designed but not built yet. Zoom with the buttons, Ctrl and the scroll wheel, a pinch or the + and − keys; double-click to zoom in there; drag to move around.</figcaption>
+</figure>
+<section class="band"><div class="wrap">
+<h2>One incident, start to finish</h2>
+<ol><li><b>Alert</b><span>Alertmanager posts KubePodCrashLooping for checkout to the edge gateway.</span></li><li><b>Open</b><span>Intake opens one incident and queues its start job in the same transaction.</span></li><li><b>Claim</b><span>A graph worker claims the job; KEDA adds workers when jobs wait.</span></li><li><b>Investigate</b><span>Five specialists read their own stores through their own MCP tools.</span></li><li><b>Review</b><span>The critic checks the evidence and ranks causes, or asks for one more round.</span></li><li><b>Propose</b><span>The supervisor proposes restart for checkout and records its current state.</span></li><li><b>Approve</b><span>The on-call approves; a signed token for that exact action is recorded.</span></li><li><b>Execute</b><span>The Executor runs six checks; runbook-mcp checks the token again and restarts once.</span></li><li><b>Verify</b><span>Fifteen minutes later Verify&#x27;s checks decide: close, reopen or escalate.</span></li></ol>
+</div></section>
+<section class="band"><div class="wrap">
+<h2>Each component: who it runs as, what it talks to, what stops misuse</h2>
+<table class="stack"><thead><tr><th>Component</th><th>Runs as</th><th>Talks to</th><th>What stops misuse</th></tr></thead><tbody><tr class="grp"><th colspan="4">Way in</th></tr><tr><td><b>Edge gateway</b></td><td>agentgateway v1.8.1, ns agentgateway-edge, ×2</td><td>Alert source → Intake</td><td>API key on the one route; every other path 404; adds Intake&#x27;s own token, so nothing else can post alerts</td></tr><tr><td><b>Intake</b></td><td>Python, ns triage, ×2, Postgres login triage_intake</td><td>Postgres (incident, event, start job), NOTIFY run_jobs</td><td>Groups by alertname|namespace|service; a retried webhook records nothing twice; two racing webhooks open one incident</td></tr><tr class="grp"><th colspan="4">State and scaling</th></tr><tr><td><b>Postgres 17</b></td><td>StatefulSet, ns triage</td><td>Intake, graph workers, approval, KEDA</td><td>Each service its own login and rights; the record is append-only; the kill switch only changes with the admin login</td></tr><tr><td><b>Redis 8</b></td><td>ns triage</td><td>Graph workers</td><td>LangGraph checkpoints per incident, 7-day TTL refreshed on read; losing one loses a pause, not the record</td></tr><tr><td><b>KEDA 2.21.1</b></td><td>ns keda</td><td>Postgres (count only), graph-worker Deployment</td><td>Reads only the count of ready jobs; scales 2 to 6, down slowly so a pod hands its job back on SIGTERM</td></tr><tr class="grp"><th colspan="4">The run</th></tr><tr><td><b>Supervisor</b></td><td>Graph worker node (LangGraph)</td><td>5 specialists and the critic over A2A</td><td>The only router and the only writer to the record; round cap; findings must be typed and cited</td></tr><tr><td><b>Human gate</b></td><td>Graph worker node</td><td>Postgres (approval_requested), the on-call</td><td>interrupt() pauses the run; nothing proceeds without a decision; requests expire in 15 minutes</td></tr><tr><td><b>Executor</b></td><td>Graph worker node, plain code</td><td>runbook-mcp through the internal gateway</td><td>Six checks in order, any failure escalates; records action_started before the write, so a crash never repeats it</td></tr><tr><td><b>Verify</b></td><td>Agent service, ×2</td><td>metrics-mcp query, kubernetes-mcp list_pods, gpt-5.5</td><td>Plain-code checks decide recovered, not recovered, worse or inconclusive; the model may only be more cautious</td></tr><tr class="grp"><th colspan="4">Investigators</th></tr><tr><td><b>Kubernetes, Metrics, Traces, Logs, Change agents</b></td><td>Agent services, ×2 each, gpt-6.2-sol</td><td>Their own MCP server only, through the internal gateway</td><td>Report what they could not check; a gap is unknown, not healthy; each finding cites evidence IDs</td></tr><tr><td><b>Critic</b></td><td>Agent service, ×2, gpt-5.5, no tools</td><td>The model only</td><td>Checks cited findings exist, a fix is a catalog runbook for the incident&#x27;s own service, at most 3 narrow requests</td></tr><tr><td><b>Read-only MCP servers</b></td><td>kubernetes, metrics, traces, logs, change; ×2 each</td><td>Kubernetes API, Prometheus, Jaeger, Loki</td><td>Scope enforced in the server, below the gateway; NetworkPolicy lets only the internal gateway in</td></tr><tr class="grp"><th colspan="4">The one write</th></tr><tr><td><b>runbook-mcp</b></td><td>MCP server, ×2, ServiceAccount runbook-mcp</td><td>Kubernetes API (get, patch Deployments in payments)</td><td>Checks the approval token for the exact action itself; the action ID on the Deployment makes it run at most once</td></tr><tr><td><b>Approval keys</b></td><td>Secret approval-signing-key, ConfigMap approval-verify-key</td><td>Signer: make approve (later the approval endpoint); checkers: Executor, runbook-mcp</td><td>No worker, agent or model holds the private key, so none can make a valid approval</td></tr><tr class="grp"><th colspan="4">Ways out and ways to look</th></tr><tr><td><b>Internal gateway</b></td><td>agentgateway v1.8.1, ns agentgateway-internal, ×2</td><td>All A2A and MCP traffic</td><td>Who may call (jwt.sub) and which tools (mcp.tool.name), per route; agentgateway does not see tool arguments</td></tr><tr><td><b>Egress gateway</b></td><td>agentgateway v1.8.1, ns agentgateway-egress, ×2</td><td>OpenAI, Slack</td><td>Each caller on its own route and model; keys live in Secrets and are added here; no other pod reaches the internet</td></tr><tr><td><b>Grafana, Jaeger UI, admin UIs</b></td><td>ns monitoring and the gateway pods</td><td>Prometheus, Loki; port-forward from a laptop</td><td>No ingress; anonymous view and explore; settings need the admin login; keys show as redacted</td></tr></tbody></table>
+</div></section>
+<section class="band"><div class="wrap">
+<h2>Designed, not built yet</h2>
+<div class="later"><span>Notifier (Slack updates)</span><span>Approval endpoint (Slack buttons)</span><span>The model plan on gpt-6-luna</span><span>Kill switch read again on the write call</span><span>Waiting for the rollout to finish</span><span>OTel traces from triage itself</span><span>Scale and Rollback steps</span></div>
+</div></section>
+<script>
+{
+const W=2800,MIN=.2,MAX=4;
+const pano=document.getElementById('pano'),svg=pano.querySelector('svg'),out=document.getElementById('zval');
+let z=1,fitMode=false;
+const fitZ=()=>pano.clientWidth/W;
+const zoom=(nz,ax,ay,fm=false)=>{
+  fitMode=fm;
+  nz=Math.min(MAX,Math.max(Math.min(MIN,fitZ()),nz));
+  const r=pano.getBoundingClientRect();
+  if(ax==null)ax=pano.clientWidth/2;if(ay==null)ay=pano.clientHeight/2;
+  const px=(pano.scrollLeft+ax)/z,py=(pano.scrollTop+ay)/z;
+  z=nz;svg.style.width=(W*z)+'px';
+  pano.scrollLeft=px*z-ax;pano.scrollTop=py*z-ay;
+  out.value=Math.round(z*100)+'%';
+  try{localStorage.setItem('pano-zoom',fm?'':String(z))}catch(_){}
+};
+document.getElementById('zin').addEventListener('click',()=>zoom(z*1.25));
+document.getElementById('zout').addEventListener('click',()=>zoom(z/1.25));
+document.getElementById('zfit').addEventListener('click',()=>zoom(fitZ(),0,0,true));
+document.getElementById('z100').addEventListener('click',()=>zoom(1));
+pano.addEventListener('wheel',ev=>{
+  if(!ev.ctrlKey&&!ev.metaKey)return;
+  ev.preventDefault();const r=pano.getBoundingClientRect();
+  zoom(z*Math.exp(-ev.deltaY*.0025),ev.clientX-r.left,ev.clientY-r.top);
+},{passive:false});
+pano.addEventListener('dblclick',ev=>{const r=pano.getBoundingClientRect();zoom(ev.shiftKey?z/1.6:z*1.6,ev.clientX-r.left,ev.clientY-r.top)});
+pano.addEventListener('keydown',ev=>{
+  const k=ev.key;
+  if(k==='+'||k==='='){zoom(z*1.25);ev.preventDefault()}
+  else if(k==='-'||k==='_'){zoom(z/1.25);ev.preventDefault()}
+  else if(k==='0'){zoom(fitZ(),0,0,true);ev.preventDefault()}
+});
+const pts=new Map();let drag=null,pinch=null;
+pano.addEventListener('pointerdown',ev=>{
+  pts.set(ev.pointerId,{x:ev.clientX,y:ev.clientY});
+  if(pts.size===2){const[a,b]=[...pts.values()];pinch={d:Math.hypot(a.x-b.x,a.y-b.y),z};drag=null;return}
+  if(ev.pointerType==='mouse'&&ev.button===0){drag={x:ev.clientX,y:ev.clientY,l:pano.scrollLeft,t:pano.scrollTop};pano.classList.add('drag')}
+});
+addEventListener('pointermove',ev=>{
+  if(pts.has(ev.pointerId))pts.set(ev.pointerId,{x:ev.clientX,y:ev.clientY});
+  if(pinch&&pts.size===2){const[a,b]=[...pts.values()];const r=pano.getBoundingClientRect();
+    zoom(pinch.z*Math.hypot(a.x-b.x,a.y-b.y)/pinch.d,(a.x+b.x)/2-r.left,(a.y+b.y)/2-r.top);return}
+  if(drag){pano.scrollLeft=drag.l-(ev.clientX-drag.x);pano.scrollTop=drag.t-(ev.clientY-drag.y)}
+});
+const up=ev=>{pts.delete(ev.pointerId);if(pts.size<2)pinch=null;drag=null;pano.classList.remove('drag')};
+addEventListener('pointerup',up);addEventListener('pointercancel',up);
+let saved=NaN;try{saved=parseFloat(localStorage.getItem('pano-zoom'))}catch(_){}
+if(saved>0)zoom(saved);else zoom(fitZ(),0,0,true);
+const ro=new ResizeObserver(()=>{if(fitMode||z<fitZ())zoom(fitZ(),0,0,true)});ro.observe(pano);
+}
+</script>
+</body></html>
