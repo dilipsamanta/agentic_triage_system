@@ -23,11 +23,11 @@ A codebase, [agentic_triage_platform](https://github.com/dilipsamanta/agentic_tr
 | The critic | Built |
 | Verify, which checks recovery after an approved step | Built. Its checks decide; the model only explains |
 | Grafana (metrics and logs) and the Jaeger UI (traces), for people, and each gateway's admin UI | Built, reached only by a port-forward |
-| A demo app that crash-loops after a bad change | Built, as the worked example's incident |
+| A demo app with two faults: a bad change that leaks memory (a restart does not fix it) and a corrupt cache file (a restart fixes it) | Built. The first is the worked example's incident |
 | The runbook MCP server, the Executor's only write path (Restart), which checks the approval token itself | Built |
 | Notifier, approval endpoint (Slack), the model plan | Not built yet |
 
-The model calls are tested with placeholder credentials only: the gateways and the failure paths are tested, a real model answer is not.
+Tested end to end with a real OpenAI key on 17 December 2026, on the demo's restart-fixable fault: the specialists found the corrupt file, the critic proposed the restart runbook, a human approved it, the runbook server restarted the service, and Verify found it recovered and closed the incident. On the memory leak the critic proposed no action, since a restart would only repeat the crash, and the run escalated to a human. The specialists ran on `gpt-5.5` in those runs. Since they moved to `gpt-6.2-sol` on the Responses API ([decision 29](docs/09-decisions-and-tradeoffs.md)), one specialist's full investigation and the smoke test have run on it, but not yet a whole incident.
 
 ## Core idea in one paragraph
 

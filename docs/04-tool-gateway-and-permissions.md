@@ -111,7 +111,7 @@ sequenceDiagram
 |---|---|---|---|
 | Embeddings | OpenAI | Intake only | Always `text-embedding-3-small` |
 | Chat completions (`/v1/chat/completions`) | OpenAI | The critic and Verify | The route for the strongest model (`gpt-5.5` today, still to choose), set by the gateway |
-| Chat completions, mid (`/mid/v1/chat/completions`) | OpenAI | The five specialists | A mid-tier model (`gpt-6.2-sol`), set by the gateway |
+| Responses API, mid (`/mid/v1/responses`) | OpenAI | The five specialists | A mid-tier model (`gpt-6.2-sol`), set by the gateway. The Responses API, because this reasoning model calls tools only there ([decision 29](09-decisions-and-tradeoffs.md)) |
 | Chat completions, small (`/small/v1/chat/completions`) | OpenAI | The graph workers only (the supervisor's plan) | A small model (`gpt-6-luna`), set by the gateway |
 | Slack Web API | `slack.com/api` | The Notifier and the approval endpoint | |
 
