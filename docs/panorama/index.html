@@ -90,9 +90,9 @@ td:first-child{width:19%}td:nth-child(2){width:22%}td:nth-child(3){width:24%}
 <text class="t " x="32" y="494">On-call engineer</text>
 <text class="s " x="32" y="514">reads the evidence, decides</text>
 <text class="s " x="32" y="531">approves one exact action</text>
-<text class="s " x="32" y="548">today: make approve ID=…</text>
-<text class="s " x="32" y="565">later: a Slack button,</text>
-<text class="s " x="32" y="582">through the approval endpoint</text>
+<text class="s " x="32" y="548">clicks Approve in the Slack</text>
+<text class="s " x="32" y="565">incident thread (Socket Mode),</text>
+<text class="s " x="32" y="582">or runs make approve ID=…</text>
 <text class="s " x="32" y="599"></text>
 <text class="s " x="32" y="616">signs with approval-signing-key</text>
 <text class="s " x="32" y="633">(Secret, private)</text>
@@ -178,16 +178,17 @@ td:first-child{width:19%}td:nth-child(2){width:22%}td:nth-child(3){width:24%}
 <text class="s " x="502" y="829">per incident thread</text>
 <text class="s " x="502" y="846">TTL 7 days, refreshed on read</text>
 <rect class="sh" x="496" y="904" width="100" height="72" rx="6"/>
-<rect class="bx todo" x="490" y="898" width="100" height="72" rx="6"/>
-<rect class="lit todo" x="491.5" y="899.5" width="97" height="4" rx="2"/>
-<text class="t todo" x="502" y="922">Notifier</text>
-<text class="s todo" x="502" y="942">not built</text>
+<rect class="bx " x="490" y="898" width="100" height="72" rx="6"/>
+<rect class="lit " x="491.5" y="899.5" width="97" height="4" rx="2"/>
+<text class="t " x="502" y="922">Notifier</text>
+<text class="s " x="502" y="942">Slack thread</text>
+<text class="s " x="502" y="959">per incident, ×2</text>
 <rect class="sh" x="606" y="904" width="100" height="72" rx="6"/>
-<rect class="bx todo" x="600" y="898" width="100" height="72" rx="6"/>
-<rect class="lit todo" x="601.5" y="899.5" width="97" height="4" rx="2"/>
-<text class="t todo" x="612" y="922">Approval</text>
-<text class="s todo" x="612" y="942">endpoint,</text>
-<text class="s todo" x="612" y="959">not built</text>
+<rect class="bx " x="600" y="898" width="100" height="72" rx="6"/>
+<rect class="lit " x="601.5" y="899.5" width="97" height="4" rx="2"/>
+<text class="t " x="612" y="922">Approval</text>
+<text class="s " x="612" y="942">endpoint, ×2</text>
+<text class="s " x="612" y="959">Socket Mode</text>
 <rect class="sh" x="746" y="260" width="340" height="710" rx="6"/>
 <rect class="bx " x="740" y="254" width="340" height="710" rx="6"/>
 <rect class="lit " x="741.5" y="255.5" width="337" height="4" rx="2"/>
@@ -400,7 +401,7 @@ td:first-child{width:19%}td:nth-child(2){width:22%}td:nth-child(3){width:24%}
 <rect class="lit " x="737.5" y="1027.5" width="1437" height="4" rx="2"/>
 <text class="t " x="748" y="1050">Egress gateway, v1.8.1, ×2: the only way out to the internet</text>
 <text class="s " x="748" y="1070">/v1/chat/completions → gpt-5.5 (critic, Verify) · /mid → gpt-6.2-sol (5 specialists) · /small → gpt-6-luna (graph worker plan)</text>
-<text class="s " x="748" y="1087">/v1/embeddings (Intake) · /slack/api → slack.com (Notifier, approval endpoint) · keys from Secrets, added here; callers never hold them</text>
+<text class="s " x="748" y="1087">/v1/embeddings (Intake) · /slack/api → slack.com (Notifier, approval endpoint) · /slack/socket WebSocket (approval endpoint) · keys from Secrets, added here; callers never hold them</text>
 <polyline class="ar " points="1000,964 1000,1026" marker-end="url(#ah)"/>
 <text class="al" x="1008" y="1000" text-anchor="start">plan</text>
 <polyline class="ar " points="1235,924 1235,1026" marker-end="url(#ah)"/>
@@ -410,7 +411,7 @@ td:first-child{width:19%}td:nth-child(2){width:22%}td:nth-child(3){width:24%}
 <polyline class="ar " points="1300,1118 1300,1236" marker-end="url(#ah)"/>
 <text class="al" x="1308" y="1180" text-anchor="start">API key added</text>
 <polyline class="ar " points="1900,1118 1900,1236" marker-end="url(#ah)"/>
-<text class="al" x="1908" y="1180" text-anchor="start">bot token added</text>
+<text class="al" x="1908" y="1180" text-anchor="start">bot, app tokens added</text>
 <rect class="sh" x="1126" y="1242" width="380" height="120" rx="6"/>
 <rect class="bx " x="1120" y="1236" width="380" height="120" rx="6"/>
 <rect class="lit " x="1121.5" y="1237.5" width="377" height="4" rx="2"/>
@@ -423,9 +424,9 @@ td:first-child{width:19%}td:nth-child(2){width:22%}td:nth-child(3){width:24%}
 <rect class="bx " x="1720" y="1236" width="380" height="120" rx="6"/>
 <rect class="lit " x="1721.5" y="1237.5" width="377" height="4" rx="2"/>
 <text class="t " x="1732" y="1260">Slack Web API</text>
-<text class="s " x="1732" y="1280">chat.postMessage, interactive buttons</text>
-<text class="s " x="1732" y="1297">for the Notifier and approval endpoint</text>
-<text class="s " x="1732" y="1314">placeholder token; neither is built yet</text>
+<text class="s " x="1732" y="1280">chat.postMessage, chat.update (Notifier)</text>
+<text class="s " x="1732" y="1297">Socket Mode WebSocket: button clicks</text>
+<text class="s " x="1732" y="1314">to the approval endpoint</text>
 <rect class="plane" x="2206" y="70" width="270" height="140" rx="4"/>
 <text class="pl" x="2218" y="90">namespace payments</text>
 <rect class="sh" x="2226" y="102" width="244" height="102" rx="6"/>
@@ -506,11 +507,11 @@ td:first-child{width:19%}td:nth-child(2){width:22%}td:nth-child(3){width:24%}
 </div></section>
 <section class="band"><div class="wrap">
 <h2>Each component: who it runs as, what it talks to, what stops misuse</h2>
-<table class="stack"><thead><tr><th>Component</th><th>Runs as</th><th>Talks to</th><th>What stops misuse</th></tr></thead><tbody><tr class="grp"><th colspan="4">Way in</th></tr><tr><td><b>Edge gateway</b></td><td>agentgateway v1.8.1, ns agentgateway-edge, ×2</td><td>Alert source → Intake</td><td>API key on the one route; every other path 404; adds Intake&#x27;s own token, so nothing else can post alerts</td></tr><tr><td><b>Intake</b></td><td>Python, ns triage, ×2, Postgres login triage_intake</td><td>Postgres (incident, event, start job), NOTIFY run_jobs</td><td>Groups by alertname|namespace|service; a retried webhook records nothing twice; two racing webhooks open one incident</td></tr><tr class="grp"><th colspan="4">State and scaling</th></tr><tr><td><b>Postgres 17</b></td><td>StatefulSet, ns triage</td><td>Intake, graph workers, approval, KEDA</td><td>Each service its own login and rights; the record is append-only; the kill switch only changes with the admin login</td></tr><tr><td><b>Redis 8</b></td><td>ns triage</td><td>Graph workers</td><td>LangGraph checkpoints per incident, 7-day TTL refreshed on read; losing one loses a pause, not the record</td></tr><tr><td><b>KEDA 2.21.1</b></td><td>ns keda</td><td>Postgres (count only), graph-worker Deployment</td><td>Reads only the count of ready jobs; scales 2 to 6, down slowly so a pod hands its job back on SIGTERM</td></tr><tr class="grp"><th colspan="4">The run</th></tr><tr><td><b>Supervisor</b></td><td>Graph worker node (LangGraph)</td><td>5 specialists and the critic over A2A</td><td>The only router and the only writer to the record; round cap; findings must be typed and cited</td></tr><tr><td><b>Human gate</b></td><td>Graph worker node</td><td>Postgres (approval_requested), the on-call</td><td>interrupt() pauses the run; nothing proceeds without a decision; requests expire in 15 minutes</td></tr><tr><td><b>Executor</b></td><td>Graph worker node, plain code</td><td>runbook-mcp through the internal gateway</td><td>Six checks in order, any failure escalates; records action_started before the write, so a crash never repeats it</td></tr><tr><td><b>Verify</b></td><td>Agent service, ×2</td><td>metrics-mcp query, kubernetes-mcp list_pods, gpt-5.5</td><td>Plain-code checks decide recovered, not recovered, worse or inconclusive; the model may only be more cautious</td></tr><tr class="grp"><th colspan="4">Investigators</th></tr><tr><td><b>Kubernetes, Metrics, Traces, Logs, Change agents</b></td><td>Agent services, ×2 each, gpt-6.2-sol</td><td>Their own MCP server only, through the internal gateway</td><td>Report what they could not check; a gap is unknown, not healthy; each finding cites evidence IDs</td></tr><tr><td><b>Critic</b></td><td>Agent service, ×2, gpt-5.5, no tools</td><td>The model only</td><td>Checks cited findings exist, a fix is a catalog runbook for the incident&#x27;s own service, at most 3 narrow requests</td></tr><tr><td><b>Read-only MCP servers</b></td><td>kubernetes, metrics, traces, logs, change; ×2 each</td><td>Kubernetes API, Prometheus, Jaeger, Loki</td><td>Scope enforced in the server, below the gateway; NetworkPolicy lets only the internal gateway in</td></tr><tr class="grp"><th colspan="4">The one write</th></tr><tr><td><b>runbook-mcp</b></td><td>MCP server, ×2, ServiceAccount runbook-mcp</td><td>Kubernetes API (get, patch Deployments in payments)</td><td>Checks the approval token for the exact action itself; the action ID on the Deployment makes it run at most once</td></tr><tr><td><b>Approval keys</b></td><td>Secret approval-signing-key, ConfigMap approval-verify-key</td><td>Signer: make approve (later the approval endpoint); checkers: Executor, runbook-mcp</td><td>No worker, agent or model holds the private key, so none can make a valid approval</td></tr><tr class="grp"><th colspan="4">Ways out and ways to look</th></tr><tr><td><b>Internal gateway</b></td><td>agentgateway v1.8.1, ns agentgateway-internal, ×2</td><td>All A2A and MCP traffic</td><td>Who may call (jwt.sub) and which tools (mcp.tool.name), per route; agentgateway does not see tool arguments</td></tr><tr><td><b>Egress gateway</b></td><td>agentgateway v1.8.1, ns agentgateway-egress, ×2</td><td>OpenAI, Slack</td><td>Each caller on its own route and model; keys live in Secrets and are added here; no other pod reaches the internet</td></tr><tr><td><b>Grafana, Jaeger UI, admin UIs</b></td><td>ns monitoring and the gateway pods</td><td>Prometheus, Loki; port-forward from a laptop</td><td>No ingress; anonymous view and explore; settings need the admin login; keys show as redacted</td></tr></tbody></table>
+<table class="stack"><thead><tr><th>Component</th><th>Runs as</th><th>Talks to</th><th>What stops misuse</th></tr></thead><tbody><tr class="grp"><th colspan="4">Way in</th></tr><tr><td><b>Edge gateway</b></td><td>agentgateway v1.8.1, ns agentgateway-edge, ×2</td><td>Alert source → Intake</td><td>API key on the one route; every other path 404; adds Intake&#x27;s own token, so nothing else can post alerts</td></tr><tr><td><b>Intake</b></td><td>Python, ns triage, ×2, Postgres login triage_intake</td><td>Postgres (incident, event, start job), NOTIFY run_jobs</td><td>Groups by alertname|namespace|service; a retried webhook records nothing twice; two racing webhooks open one incident</td></tr><tr class="grp"><th colspan="4">State and scaling</th></tr><tr><td><b>Postgres 17</b></td><td>StatefulSet, ns triage</td><td>Intake, graph workers, approval, KEDA</td><td>Each service its own login and rights; the record is append-only; the kill switch only changes with the admin login</td></tr><tr><td><b>Redis 8</b></td><td>ns triage</td><td>Graph workers</td><td>LangGraph checkpoints per incident, 7-day TTL refreshed on read; losing one loses a pause, not the record</td></tr><tr><td><b>KEDA 2.21.1</b></td><td>ns keda</td><td>Postgres (count only), graph-worker Deployment</td><td>Reads only the count of ready jobs; scales 2 to 6, down slowly so a pod hands its job back on SIGTERM</td></tr><tr class="grp"><th colspan="4">The run</th></tr><tr><td><b>Supervisor</b></td><td>Graph worker node (LangGraph)</td><td>5 specialists and the critic over A2A</td><td>The only router and the only writer to the record; round cap; findings must be typed and cited</td></tr><tr><td><b>Human gate</b></td><td>Graph worker node</td><td>Postgres (approval_requested), the on-call</td><td>interrupt() pauses the run; nothing proceeds without a decision; requests expire in 15 minutes</td></tr><tr><td><b>Executor</b></td><td>Graph worker node, plain code</td><td>runbook-mcp through the internal gateway</td><td>Six checks in order, any failure escalates; records action_started before the write, so a crash never repeats it</td></tr><tr><td><b>Verify</b></td><td>Agent service, ×2</td><td>metrics-mcp query, kubernetes-mcp list_pods, gpt-5.5</td><td>Plain-code checks decide recovered, not recovered, worse or inconclusive; the model may only be more cautious</td></tr><tr class="grp"><th colspan="4">Investigators</th></tr><tr><td><b>Kubernetes, Metrics, Traces, Logs, Change agents</b></td><td>Agent services, ×2 each, gpt-6.2-sol</td><td>Their own MCP server only, through the internal gateway</td><td>Report what they could not check; a gap is unknown, not healthy; each finding cites evidence IDs</td></tr><tr><td><b>Critic</b></td><td>Agent service, ×2, gpt-5.5, no tools</td><td>The model only</td><td>Checks cited findings exist, a fix is a catalog runbook for the incident&#x27;s own service, at most 3 narrow requests</td></tr><tr><td><b>Read-only MCP servers</b></td><td>kubernetes, metrics, traces, logs, change; ×2 each</td><td>Kubernetes API, Prometheus, Jaeger, Loki</td><td>Scope enforced in the server, below the gateway; NetworkPolicy lets only the internal gateway in</td></tr><tr class="grp"><th colspan="4">The one write</th></tr><tr><td><b>runbook-mcp</b></td><td>MCP server, ×2, ServiceAccount runbook-mcp</td><td>Kubernetes API (get, patch Deployments in payments)</td><td>Checks the approval token for the exact action itself; the action ID on the Deployment makes it run at most once</td></tr><tr><td><b>Approval keys</b></td><td>Secret approval-signing-key, ConfigMap approval-verify-key</td><td>Signer: the approval endpoint (and make approve); checkers: Executor, runbook-mcp</td><td>No worker, agent or model holds the private key, so none can make a valid approval</td></tr><tr class="grp"><th colspan="4">Ways out and ways to look</th></tr><tr><td><b>Internal gateway</b></td><td>agentgateway v1.8.1, ns agentgateway-internal, ×2</td><td>All A2A and MCP traffic</td><td>Who may call (jwt.sub) and which tools (mcp.tool.name), per route; agentgateway does not see tool arguments</td></tr><tr><td><b>Egress gateway</b></td><td>agentgateway v1.8.1, ns agentgateway-egress, ×2</td><td>OpenAI, Slack</td><td>Each caller on its own route and model; keys live in Secrets and are added here; no other pod reaches the internet</td></tr><tr><td><b>Grafana, Jaeger UI, admin UIs</b></td><td>ns monitoring and the gateway pods</td><td>Prometheus, Loki; port-forward from a laptop</td><td>No ingress; anonymous view and explore; settings need the admin login; keys show as redacted</td></tr></tbody></table>
 </div></section>
 <section class="band"><div class="wrap">
 <h2>Designed, not built yet</h2>
-<div class="later"><span>Notifier (Slack updates)</span><span>Approval endpoint (Slack buttons)</span><span>The model plan on gpt-6-luna</span><span>Kill switch read again on the write call</span><span>Waiting for the rollout to finish</span><span>OTel traces from triage itself</span><span>Scale and Rollback steps</span></div>
+<div class="later"><span>Slack heartbeat, and hint, pause, take over and close buttons</span><span>The model plan on gpt-6-luna</span><span>Kill switch read again on the write call</span><span>Waiting for the rollout to finish</span><span>OTel traces from triage itself</span><span>Scale and Rollback steps</span></div>
 </div></section>
 <script>
 {

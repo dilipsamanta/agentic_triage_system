@@ -80,6 +80,8 @@ How work is claimed:
 
 ## 4. Slack Web API
 
+**Built:** one shared incidents channel with a thread per incident ([decision 30](../09-decisions-and-tradeoffs.md)). The first event opens the thread with `chat.postMessage` and its `ts` is kept in `incident_channels`; every event after it is a reply in that thread. After "approved" or "rejected", `chat.update` edits the card. Text from the record is escaped. Quiet events (tool calls, budget) are not posted. Events already older than 30 minutes when first seen are skipped, so a first start does not flood the channel. The table below is the full design, with a channel per incident:
+
 | Call | When |
 |---|---|
 | `conversations.create`, `conversations.invite` | "Incident opened": create `#inc-<id>` and invite the on-call group |
@@ -92,7 +94,7 @@ How work is claimed:
 
 What the Notifier does **not** do with Slack:
 
-- **Receive clicks.** Button clicks go from Slack through the agentgateway edge deployment to the approval endpoint. The Notifier only renders the card.
+- **Receive clicks.** Button clicks go from Slack over Socket Mode to the approval endpoint. The Notifier only renders the card.
 - **Create approval IDs.** The supervisor writes the action ID and its expiry into the "approval requested" event. The Notifier puts them on the buttons as they are.
 
 **Rate limits:** Slack allows about one message per second per channel. The per-incident order of delivery keeps the Notifier within that, and on HTTP 429 it waits for the `Retry-After` time before trying again.
@@ -129,7 +131,7 @@ Only one replica should run the timer at a time, or every heartbeat is posted tw
 |---|---|
 | Deployment | **Proposed:** 2 replicas. They share delivery work through `SKIP LOCKED` and per-incident locks, and one runs the timers. |
 | ServiceAccount | The Notifier's identity toward the egress gateway, and the mTLS identity Postgres admits. No Kubernetes RBAC. |
-| Secrets | Its own Postgres credentials only. The Slack token lives in the egress gateway. The Slack signing secret belongs to the approval endpoint, not the Notifier. |
+| Secrets | Its own Postgres credentials only. The Slack tokens live in the egress gateway. |
 | Network policy | Egress only to the agentgateway egress deployment, Postgres and the OTel Collector. No ingress: nothing calls the Notifier. |
 
 ## 8. OTel Collector

@@ -2,42 +2,43 @@
 
 Each section covers one component the approval endpoint talks to: the direction, what is exchanged, and what happens when it fails. Items marked **Proposed** are design suggestions that the other docs do not settle yet.
 
-Slack requests reach the endpoint only through the **agentgateway edge** deployment. Its few calls back to Slack leave through the **agentgateway egress** deployment, which holds the Slack token. It reads and writes Postgres directly over mutual TLS ([doc 04](../04-tool-gateway-and-permissions.md#one-gateway-product-three-deployments)).
+**Built: Socket Mode.** The endpoint opens a WebSocket to Slack through the **agentgateway egress** deployment, and clicks arrive on it. Nothing comes in through the edge gateway. Its calls to Slack leave through egress too, which holds both Slack tokens. It reads and writes Postgres directly over mutual TLS ([doc 04](../04-tool-gateway-and-permissions.md#one-gateway-product-three-deployments)).
 
 ## One approval, from the endpoint's point of view
 
 ```mermaid
 sequenceDiagram
   participant S as Slack
-  participant AG as agentgateway edge
+  participant AE as agentgateway egress
   participant E as Approval endpoint
   participant PG as Postgres
-  participant AE as agentgateway egress
   participant W as Graph worker
 
-  S->>AG: button click (signed request)
-  AG->>E: forward
-  E->>E: check signature and timestamp
-  E->>PG: read the "approval requested" event for this action ID
-  E->>E: check on-call group, expiry, still undecided
+  E->>AE: apps.connections.open (egress adds the app-level token)
+  AE->>S: open the Socket Mode WebSocket
+  S-->>E: button click, as an envelope on the WebSocket
+  E-->>S: acknowledge the envelope at once (within 3 seconds)
+  E->>E: check the approver list
+  E->>PG: read the pending "approval requested" event
+  E->>E: check action ID, incident open, expiry, still undecided
   E->>PG: one transaction: "approved" event (with approval token) + resume job
-  E-->>S: HTTP 200 within 3 seconds
   PG-->>W: resume job claimed (SKIP LOCKED)
   W->>W: Command(resume=...) with the decision
-  Note over E,AE: on a refusal only: chat.postEphemeral to the clicker, through egress
+  E->>AE: chat.postEphemeral: tell the clicker what happened
 ```
 
 The Notifier, not the endpoint, then edits the approval card to show who decided and when, because it reads the "approved" event like any other ([notifier/interactions.md](../notifier/interactions.md#4-slack-web-api)).
 
-## 1. Slack interactivity, through agentgateway edge
+## 1. Slack interactivity, over Socket Mode
 
 | | |
 |---|---|
-| Direction | Inbound. Slack sends an HTTPS POST to the interactivity request URL, which is exposed on the edge gateway. |
-| What arrives | A signed `block_actions` payload: the button's action ID, the incident ID, the Slack user, and the channel and message. For a hint, a `view_submission` payload from a modal. |
-| Time limit | Slack expects an HTTP 200 within 3 seconds. Every check in this section and section 3 must fit in that time, so nothing slow (no LLM, no outside lookups without a cache) runs before the reply. |
+| Direction | Outbound connection, inbound clicks. The endpoint calls `apps.connections.open` through egress (which adds the app-level token), gets a one-time WebSocket URL, and connects to it through egress too. Egress removes the pod's own token before the WebSocket reaches Slack. |
+| What arrives | Envelopes on the WebSocket. An `interactive` envelope holds a `block_actions` payload: the button (approve or reject), its value (incident ID and action ID), the Slack user, and the channel and message. |
+| Time limit | Each envelope must be acknowledged within 3 seconds. The endpoint acknowledges first, then checks and records, so a slow database never makes Slack retry. |
+| Reconnects | On Slack's `disconnect` message or a dropped connection, the endpoint reconnects with backoff (up to 60 seconds). Two replicas each hold a connection; Slack sends each click to one of them. |
 
-Actions the endpoint accepts. **Proposed:** the first two are the approval card's buttons ([doc 06](../06-slack-and-human-in-the-loop.md#approval-back-in)). The others are buttons on the pinned summary ([doc 06](../06-slack-and-human-in-the-loop.md#what-the-on-call-can-do)).
+Actions the endpoint accepts. Approve and Reject are **built**: they are the approval card's buttons ([doc 06](../06-slack-and-human-in-the-loop.md#approval-back-in)). The others are buttons on the pinned summary ([doc 06](../06-slack-and-human-in-the-loop.md#what-the-on-call-can-do)).
 
 | Action | Event written | Resume job |
 |---|---|---|
@@ -48,22 +49,22 @@ Actions the endpoint accepts. **Proposed:** the first two are the approval card'
 | Take over | "taken over": executors stop and a human owns the incident | Yes, so the graph closes its run |
 | Close | "incident closed by human", with a note for the postmortem | Yes, so the graph closes its run |
 
+Add hint, Pause, Take over and Close are designed, not built.
+
 ### Checks on every request, in order
 
-1. **Slack signature.** Recompute the `v0` HMAC over the timestamp and body with the signing secret, and compare. Reject a timestamp more than 5 minutes old, so a captured request cannot be replayed.
-2. **Known action.** The action ID must match an "approval requested" event (or an open incident, for summary buttons) in Postgres, for the same incident ID as the button.
-3. **On-call group.** The Slack user must be in the on-call group (section 3).
-4. **Not expired.** For Approve and Reject: within the action's expiry, assumed 15 minutes ([doc 10](../10-assumptions-and-open-questions.md)).
-5. **Not decided yet.** Approve and Reject are accepted once per action ID. A unique key on the decision in Postgres makes a second click, or a click by a second person, fail safely (section 2).
-6. **Incident still open.** No decision is accepted for a closed or taken-over incident.
+1. **Who sent it.** With Socket Mode, a click can only arrive on the connection the endpoint opened with the app-level token, so no request signature is needed. (With a public URL instead, the `v0` HMAC over timestamp and body would be checked here.)
+2. **Approver.** The Slack user must be on the approver list (section 3).
+3. **Known action.** The card's action ID must be the one pending now for that incident. A click on an older card is refused ("this card is for X, but Y is pending").
+4. **Incident still open.** No decision is accepted for a closed or taken-over incident.
+5. **Not expired.** Within the action's expiry, 15 minutes ([doc 10](../10-assumptions-and-open-questions.md)).
+6. **Not decided yet.** Approve and Reject are accepted once per action ID. A unique key on the decision in Postgres makes a second click, or a click by a second person, fail safely (section 2): the clicker is told it was already decided.
 
-A request that fails check 1 is dropped with no reply and counted. A request that fails checks 2 to 6 gets a private message to the clicker saying why (section 5), and an audit event is written: who tried what, and why it was refused.
-
-**Alternative: Socket Mode.** If an inbound URL cannot be exposed, the endpoint can open an outbound WebSocket to Slack through the egress gateway and receive the same payloads there ([doc 06](../06-slack-and-human-in-the-loop.md#slack-setup-checklist)). The checks are the same. The edge gateway is then not on this path.
+A click that fails checks 2 to 5 is recorded as a `request_refused` event (who tried what, and why), nothing runs, and the clicker is told why privately (section 5). The same code records decisions for `make approve`, so both paths check the same things.
 
 **When it goes wrong**
 
-- **Edge gateway or endpoint down:** Slack shows the on-call an error on the button. Nothing is recorded, so nothing runs. The approval card still works once the path is back, until it expires. The on-call can always fix by hand or take over.
+- **Socket Mode connection or endpoint down:** Slack shows the on-call an error on the button. Nothing is recorded, so nothing runs. The approval card still works once the path is back, until it expires. The on-call can always fix by hand or take over.
 - **A check takes too long:** Slack shows an error even if the endpoint later records the decision. The record is the truth: the Notifier's card edit shows whether the decision was recorded.
 
 ## 2. Postgres: incident record and run_jobs (read and write)
@@ -88,6 +89,8 @@ The incident record is then written by three components: Intake (first events), 
 - **Postgres down:** the decision cannot be recorded. The endpoint replies to Slack and tells the clicker privately that the decision was not saved and to try again. Nothing runs.
 
 ## 3. On-call group lookup
+
+**Built: a fixed approver list**, `SLACK_APPROVERS`, mapping Slack member IDs to names (`U0123ABCD=dilip`). It is read at start, so the check needs no call to Slack. The decision is recorded as `slack:<name>`. The lookup below is for later.
 
 | | |
 |---|---|
@@ -116,7 +119,7 @@ This keeps the rule "agents never approve their own action" in the key, not in c
 
 ## 5. Slack Web API, through agentgateway egress
 
-The endpoint posts no channel messages. The Notifier owns those. It makes only two kinds of calls back to Slack, both through the egress gateway, which adds the Slack token:
+The endpoint posts no channel messages. The Notifier owns those. Its calls back to Slack go through the egress gateway, which adds the Slack token. Built: `chat.postEphemeral` only, for every outcome (recorded, already decided, refused). The rest is for later:
 
 | Call | When |
 |---|---|
@@ -126,7 +129,7 @@ The endpoint posts no channel messages. The Notifier owns those. It makes only t
 
 **When it goes wrong**
 
-- **Egress down:** clicks are still checked and decisions still recorded, because none of that needs Slack. Hints cannot open the modal, and refused clickers get no private explanation.
+- **Egress down:** with Socket Mode, no clicks arrive at all, since the connection goes through egress. Nothing is recorded, so nothing runs; `make approve` still works. Once a click has arrived, its checks and the decision do not need Slack. Hints cannot open the modal, and refused clickers get no private explanation.
 
 ## 6. Graph workers (indirect, through run_jobs)
 
@@ -144,8 +147,8 @@ If the graph is not paused (for example a hint or a pause while specialists are 
 |---|---|
 | Deployment | **Proposed:** 2 or more replicas. Stateless: everything it decides is in Postgres. |
 | ServiceAccount | Its identity toward the egress gateway, and the mTLS identity Postgres admits. No Kubernetes RBAC. |
-| Secrets | The Slack signing secret, the approval-token signing key, and its own Postgres credentials. The Slack token lives in the egress gateway. Both keys come from a secret manager and are rotated. |
-| Network policy | Ingress only from the agentgateway edge deployment. Egress only to the agentgateway egress deployment, Postgres and the OTel Collector. |
+| Secrets | The approval-token signing key and its own Postgres credentials. Both Slack tokens (bot and app-level) live in the egress gateway. With Socket Mode there is no signing secret. |
+| Network policy | Built: no ingress at all (no Service). Egress only to the agentgateway egress deployment, Postgres and DNS (later the OTel Collector). |
 
 ## 8. OTel Collector
 

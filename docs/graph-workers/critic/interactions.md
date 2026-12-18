@@ -43,7 +43,7 @@ sequenceDiagram
 | Alert | The alert pointer: rule, service, namespace, time window, severity |
 | Findings | Every committed finding for the incident, keyed by its event ID, as the specialists returned them: summary, evidence with query references, what it supports, confidence, and what it could not check ([the supervisor pattern](../supervisor-pattern.md#the-contract-between-supervisor-and-workers)). Never the supervisor's paraphrase. |
 | Earlier rankings | The critic's own rankings from earlier rounds, so it can say what changed. Built: the graph state keeps each round's review |
-| Human input | Hints and questions from the on-call ([approval-endpoint/interactions.md](../../approval-endpoint/interactions.md#1-slack-interactivity-through-agentgateway-edge)). Not built: they arrive with the approval endpoint |
+| Human input | Hints and questions from the on-call ([approval-endpoint/interactions.md](../../approval-endpoint/interactions.md#1-slack-interactivity-over-socket-mode)). Not built: the approval endpoint has Approve and Reject only so far |
 | Round | This round's number and how many are left (cap 3). On the last round, the task says so: the critic must rank what exists. |
 | Candidate runbooks | Section 3 |
 

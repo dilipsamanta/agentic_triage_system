@@ -51,7 +51,7 @@ plane(720, 1176, 1770, 224, "Internet, reached only through agentgateway egress"
 
 # ---- outside, left
 box(20, 262, 220, 160, "Alert source", ["Alertmanager webhook v4", "KubePodCrashLooping, checkout", "today: make fire-alert", "sends the edge API key"])
-box(20, 470, 220, 250, "On-call engineer", ["reads the evidence, decides", "approves one exact action", "today: make approve ID=…", "later: a Slack button,", "through the approval endpoint", "", "signs with approval-signing-key", "(Secret, private)"])
+box(20, 470, 220, 250, "On-call engineer", ["reads the evidence, decides", "approves one exact action", "clicks Approve in the Slack", "incident thread (Socket Mode),", "or runs make approve ID=…", "", "signs with approval-signing-key", "(Secret, private)"])
 box(280, 1200, 410, 150, "Engineer's laptop", ["make forward: kubectl port-forward only", "Grafana :3000, Jaeger UI :16686, Prometheus,", "Loki, Postgres, Redis, gateway admin UIs", ":15000 to :15002. Nothing else opens them."])
 arrow([(485, 1200), (485, 1150)], "port-forward", 495, 1180, "start")
 
@@ -74,8 +74,8 @@ box(490, 452, 210, 272, "Postgres 17", ["incidents", "incident_events (append-on
 arrow([(595, 412), (595, 452)], "incident + job", 603, 436, "start")
 arrow([(240, 590), (490, 590)], "approved event, signed\ntoken, resume job", 365, 570)
 box(490, 768, 210, 100, "Redis 8", ["LangGraph checkpoints", "per incident thread", "TTL 7 days, refreshed on read"])
-box(490, 898, 100, 72, "Notifier", ["not built"], cls="todo")
-box(600, 898, 100, 72, "Approval", ["endpoint,", "not built"], cls="todo")
+box(490, 898, 100, 72, "Notifier", ["Slack thread", "per incident, ×2"])
+box(600, 898, 100, 72, "Approval", ["endpoint, ×2", "Socket Mode"])
 
 # graph worker
 box(740, 254, 340, 710, "Graph workers", [], badge="×2 to 6")
@@ -142,15 +142,15 @@ arrow([(1790, 198), (1790, 262)])
 plane(720, 1000, 1470, 130, "agentgateway-egress")
 box(736, 1026, 1440, 92, "Egress gateway, v1.8.1, ×2: the only way out to the internet", [
     "/v1/chat/completions → gpt-5.5 (critic, Verify) · /mid → gpt-6.2-sol (5 specialists) · /small → gpt-6-luna (graph worker plan)",
-    "/v1/embeddings (Intake) · /slack/api → slack.com (Notifier, approval endpoint) · keys from Secrets, added here; callers never hold them",
+    "/v1/embeddings (Intake) · /slack/api → slack.com (Notifier, approval endpoint) · /slack/socket WebSocket (approval endpoint) · keys from Secrets, added here; callers never hold them",
 ])
 arrow([(1000, 964), (1000, 1026)], "plan", 1008, 1000, "start")
 arrow([(1235, 924), (1235, 1026)], "/mid", 1243, 980, "start")
 arrow([(1505, 924), (1505, 1026)], "/v1 chat, /mid", 1513, 980, "start")
 arrow([(1300, 1118), (1300, 1236)], "API key added", 1308, 1180, "start")
-arrow([(1900, 1118), (1900, 1236)], "bot token added", 1908, 1180, "start")
+arrow([(1900, 1118), (1900, 1236)], "bot, app tokens added", 1908, 1180, "start")
 box(1120, 1236, 380, 120, "OpenAI API", ["gpt-5.5: critic and Verify", "gpt-6.2-sol: the five specialists", "gpt-6-luna: the plan (route ready)", "placeholder key until you add yours"])
-box(1720, 1236, 380, 120, "Slack Web API", ["chat.postMessage, interactive buttons", "for the Notifier and approval endpoint", "placeholder token; neither is built yet"])
+box(1720, 1236, 380, 120, "Slack Web API", ["chat.postMessage, chat.update (Notifier)", "Socket Mode WebSocket: button clicks", "to the approval endpoint"])
 
 # ---- right column: payments, Kubernetes API, monitoring
 plane(2206, 70, 270, 140, "namespace payments")
@@ -196,7 +196,7 @@ DEPTH = [
     ]),
     ("The one write", [
         ("runbook-mcp", "MCP server, ×2, ServiceAccount runbook-mcp", "Kubernetes API (get, patch Deployments in payments)", "Checks the approval token for the exact action itself; the action ID on the Deployment makes it run at most once"),
-        ("Approval keys", "Secret approval-signing-key, ConfigMap approval-verify-key", "Signer: make approve (later the approval endpoint); checkers: Executor, runbook-mcp", "No worker, agent or model holds the private key, so none can make a valid approval"),
+        ("Approval keys", "Secret approval-signing-key, ConfigMap approval-verify-key", "Signer: the approval endpoint (and make approve); checkers: Executor, runbook-mcp", "No worker, agent or model holds the private key, so none can make a valid approval"),
     ]),
     ("Ways out and ways to look", [
         ("Internal gateway", "agentgateway v1.8.1, ns agentgateway-internal, ×2", "All A2A and MCP traffic", "Who may call (jwt.sub) and which tools (mcp.tool.name), per route; agentgateway does not see tool arguments"),
@@ -310,7 +310,7 @@ td:first-child{{width:19%}}td:nth-child(2){{width:22%}}td:nth-child(3){{width:24
 </div></section>
 <section class="band"><div class="wrap">
 <h2>Designed, not built yet</h2>
-<div class="later"><span>Notifier (Slack updates)</span><span>Approval endpoint (Slack buttons)</span><span>The model plan on gpt-6-luna</span><span>Kill switch read again on the write call</span><span>Waiting for the rollout to finish</span><span>OTel traces from triage itself</span><span>Scale and Rollback steps</span></div>
+<div class="later"><span>Slack heartbeat, and hint, pause, take over and close buttons</span><span>The model plan on gpt-6-luna</span><span>Kill switch read again on the write call</span><span>Waiting for the rollout to finish</span><span>OTel traces from triage itself</span><span>Scale and Rollback steps</span></div>
 </div></section>
 <script>
 {{

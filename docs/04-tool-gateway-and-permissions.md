@@ -16,9 +16,9 @@ It runs as **three separate deployments that share one set of policies**, so a f
 
 | Deployment | Traffic | Protocol and route type |
 |---|---|---|
-| **Edge** (inbound) | Alertmanager to Intake, Slack button clicks to the approval endpoint | HTTPS, HTTP routes |
+| **Edge** (inbound) | Alertmanager to Intake. (Slack clicks would come here with a public interactivity URL; built with Socket Mode instead, they arrive over egress.) | HTTPS, HTTP routes |
 | **Internal** | Supervisor to the specialists, critic and Verify. Specialists, Verify and the Executor to the telemetry stores, Kubernetes API, deploy history and runbook steps. | A2A (Agent-to-Agent protocol) and MCP |
-| **Egress** (outbound) | Intake to OpenAI embeddings, the supervisor and agents to the LLM provider, the Notifier to the Slack API | HTTPS. Model calls use agentgateway's OpenAI-compatible LLM routes. |
+| **Egress** (outbound) | Intake to OpenAI embeddings, the supervisor and agents to the LLM provider, the Notifier and approval endpoint to the Slack API, and the approval endpoint's Socket Mode WebSocket | HTTPS and WebSocket. Model calls use agentgateway's OpenAI-compatible LLM routes. |
 
 The three deployments run the same agentgateway version, take their routes and rules from one config repository, and ask the same policy engine. They differ only in which routes each one serves.
 
@@ -113,11 +113,12 @@ sequenceDiagram
 | Chat completions (`/v1/chat/completions`) | OpenAI | The critic and Verify | The route for the strongest model (`gpt-5.5` today, still to choose), set by the gateway |
 | Responses API, mid (`/mid/v1/responses`) | OpenAI | The five specialists | A mid-tier model (`gpt-6.2-sol`), set by the gateway. The Responses API, because this reasoning model calls tools only there ([decision 29](09-decisions-and-tradeoffs.md)) |
 | Chat completions, small (`/small/v1/chat/completions`) | OpenAI | The graph workers only (the supervisor's plan) | A small model (`gpt-6-luna`), set by the gateway |
-| Slack Web API | `slack.com/api` | The Notifier and the approval endpoint | |
+| Slack Web API (`/slack/api/<method>`) | `slack.com/api`, with the bot token | The Notifier and the approval endpoint | |
+| Slack Socket Mode (`/slack/apps/connections.open`, `/slack/socket/`) | `apps.connections.open` with the app-level token, then the WebSocket to `wss-primary.slack.com` | The approval endpoint only | The caller's token is removed before the WebSocket reaches Slack. Pinned to HTTP/1.1 toward Slack, since the WebSocket upgrade needs it ([decision 30](09-decisions-and-tradeoffs.md)) |
 
 **The gateway sets the model**, whatever the caller asks for, so a caller, or a model's output, cannot switch to a more expensive model. Each caller is allowed on one chat route only (any other gets 403), so no caller can move to another model ([decision 25](09-decisions-and-tradeoffs.md); tested: the access log shows the model each call was sent with). Each service names its route in one setting, `AGENTGATEWAY_EGRESS_CHAT_PATH`. Each route has its own rate limit and timeout, and every call is logged against the caller.
 
-**Credentials come from Kubernetes Secrets in the gateway's own namespace**: one for the OpenAI key, one for the Slack bot token. Only the gateway pods mount them, as files, and the gateway adds them to the outgoing call. A pod can only mount Secrets from its own namespace, so no service can read them, and a service that is compromised cannot leak a key it never had. In production the Secrets are filled from the secret manager (for example with External Secrets) and rotated there; the gateway pods restart to pick up a new value.
+**Credentials come from Kubernetes Secrets in the gateway's own namespace**: one for the OpenAI key, one for the Slack bot token and one for Slack's app-level token (Socket Mode). Only the gateway pods mount them, as files, and the gateway adds them to the outgoing call. A pod can only mount Secrets from its own namespace, so no service can read them, and a service that is compromised cannot leak a key it never had. In production the Secrets are filled from the secret manager (for example with External Secrets) and rotated there; the gateway pods restart to pick up a new value.
 
 **Only the egress gateway reaches the internet.** Its network policy allows HTTPS to public addresses only, not the cluster's private ranges. Every other pod's network policy leaves it no route out except through egress.
 
@@ -154,7 +155,8 @@ Each agent's tools sit behind their own route on agentgateway internal (`/mcp/ku
 | Verify | Metrics store queries (`query`, through the Metrics MCP server) and Kubernetes pods (`list_pods`, through the Kubernetes MCP server) | Read-only, no credentials | Allowed namespace, checked by each MCP server; Verify builds each query from the incident's service |
 | Supervisor | Incident record | Only writer | Incident |
 | Executor | Pre-approved runbook steps: rollback, scale, restart | Write, only after approval | One namespace, no shell, no `exec` |
-| Notifier | Slack Web API | Post and edit messages | Incident channel |
+| Notifier | Slack Web API | Post and edit messages | The incidents channel |
+| Approval endpoint | Slack Socket Mode and `chat.postEphemeral` | Receive clicks, reply privately to the clicker | The approver list |
 | Supervisor (graph workers) | A2A calls to the specialists, critic and Verify | Call only | Incident |
 | Any agent | A2A calls to another agent | Denied | None |
 
