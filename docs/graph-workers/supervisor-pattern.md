@@ -25,7 +25,7 @@ The Human gate is not a worker. It is a pause in the graph where a person decide
 
 ## How a round works
 
-1. **Plan.** The supervisor reads a snapshot of the incident and decides which specialists to ask, and what to ask each one.
+1. **Plan.** The supervisor reads a snapshot of the incident and decides which specialists to ask, and what to ask each one. Built: in round 1 a small model picks 3 of the 5 from the alert, checked by code, with a fixed plan per alert type as the fallback; later rounds ask what the critic requested ([decision 31](../09-decisions-and-tradeoffs.md)).
 2. **Fan out.** It sends each chosen specialist a task and the snapshot, in parallel (LangGraph `Send`), as A2A calls through agentgateway.
 3. **Investigate.** Each specialist service runs its own small loop (choose a query, read the result, decide), making LLM and MCP calls through agentgateway, with its own cap.
 4. **Report.** Each returns a typed finding. A reducer stores each one under its own key, so parallel results never overwrite each other.

@@ -161,9 +161,9 @@ text{font-family:"Hanken Grotesk","Segoe UI",Helvetica,Arial,sans-serif;fill:#11
 <rect class="bx in" x="756" y="386" width="308" height="150" rx="6"/>
 <rect class="lit in" x="757.5" y="387.5" width="305" height="4" rx="2"/>
 <text class="t in" x="768" y="410">Supervisor</text>
-<text class="s in" x="768" y="430">plan: every specialist over the alert window</text>
-<text class="s in" x="768" y="447">  (the gpt-6-luna plan route is ready)</text>
-<text class="s in" x="768" y="464">fan out to 5 specialists over A2A</text>
+<text class="s in" x="768" y="430">plan: gpt-6-luna picks 3 specialists</text>
+<text class="s in" x="768" y="447">  from the alert (fixed plan on failure)</text>
+<text class="s in" x="768" y="464">fan out to 3 specialists over A2A</text>
 <text class="s in" x="768" y="481">ask the critic; another round, or a cause</text>
 <text class="s in" x="768" y="498">propose one catalog step: restart, with</text>
 <text class="s in" x="768" y="515">  the target&#x27;s state from read_target</text>
@@ -371,7 +371,7 @@ text{font-family:"Hanken Grotesk","Segoe UI",Helvetica,Arial,sans-serif;fill:#11
 <text class="t " x="1132" y="1260">OpenAI API</text>
 <text class="s " x="1132" y="1280">gpt-5.5: critic and Verify</text>
 <text class="s " x="1132" y="1297">gpt-6.2-sol: the five specialists</text>
-<text class="s " x="1132" y="1314">gpt-6-luna: the plan (route ready)</text>
+<text class="s " x="1132" y="1314">gpt-6-luna: the supervisor&#x27;s plan</text>
 <text class="s " x="1132" y="1331">placeholder key until you add yours</text>
 <rect class="sh" x="1726" y="1242" width="380" height="120" rx="6"/>
 <rect class="bx " x="1720" y="1236" width="380" height="120" rx="6"/>

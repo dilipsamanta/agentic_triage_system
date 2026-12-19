@@ -83,7 +83,7 @@ arrow([(700, 540), (740, 540)], "jobs, events", 720, 532, both=True)
 arrow([(700, 818), (740, 818)], "state", 720, 810, both=True)
 nodes = [
     (290, 78, "Job loop", ["LISTEN run_jobs, claim with a 60 s lease,", "heartbeat 20 s, retry 3 times"]),
-    (386, 150, "Supervisor", ["plan: every specialist over the alert window", "  (the gpt-6-luna plan route is ready)", "fan out to 5 specialists over A2A", "ask the critic; another round, or a cause", "propose one catalog step: restart, with", "  the target's state from read_target"]),
+    (386, 150, "Supervisor", ["plan: gpt-6-luna picks 3 specialists", "  from the alert (fixed plan on failure)", "fan out to 3 specialists over A2A", "ask the critic; another round, or a cause", "propose one catalog step: restart, with", "  the target's state from read_target"]),
     (554, 96, "Human gate", ["interrupt(); approval_requested", "expires in 15 min; a resume job", "  continues the run from Redis"]),
     (668, 178, "Executor", ["1 token: Ed25519, exact action hash", "2 kill switch off (fails closed)", "3 incident open, no person took over", "4 in the catalog, allowed namespace", "5 target unchanged since the proposal", "6 not already started", "action_started → restart → action_executed"]),
     (864, 88, "Verify job", ["due after 5 min settle + 10 min window", "recovered closes; not recovered reopens", "  (twice at most); worse escalates"]),
@@ -149,7 +149,7 @@ arrow([(1235, 924), (1235, 1026)], "/mid", 1243, 980, "start")
 arrow([(1505, 924), (1505, 1026)], "/v1 chat, /mid", 1513, 980, "start")
 arrow([(1300, 1118), (1300, 1236)], "API key added", 1308, 1180, "start")
 arrow([(1900, 1118), (1900, 1236)], "bot, app tokens added", 1908, 1180, "start")
-box(1120, 1236, 380, 120, "OpenAI API", ["gpt-5.5: critic and Verify", "gpt-6.2-sol: the five specialists", "gpt-6-luna: the plan (route ready)", "placeholder key until you add yours"])
+box(1120, 1236, 380, 120, "OpenAI API", ["gpt-5.5: critic and Verify", "gpt-6.2-sol: the five specialists", "gpt-6-luna: the supervisor's plan", "placeholder key until you add yours"])
 box(1720, 1236, 380, 120, "Slack Web API", ["chat.postMessage, chat.update (Notifier)", "Socket Mode WebSocket: button clicks", "to the approval endpoint"])
 
 # ---- right column: payments, Kubernetes API, monitoring
@@ -310,7 +310,7 @@ td:first-child{{width:19%}}td:nth-child(2){{width:22%}}td:nth-child(3){{width:24
 </div></section>
 <section class="band"><div class="wrap">
 <h2>Designed, not built yet</h2>
-<div class="later"><span>Slack heartbeat, and hint, pause, take over and close buttons</span><span>The model plan on gpt-6-luna</span><span>Kill switch read again on the write call</span><span>Waiting for the rollout to finish</span><span>OTel traces from triage itself</span><span>Scale and Rollback steps</span></div>
+<div class="later"><span>Slack heartbeat, and hint, pause, take over and close buttons</span><span>Kill switch read again on the write call</span><span>Waiting for the rollout to finish</span><span>OTel traces from triage itself</span><span>Scale and Rollback steps</span></div>
 </div></section>
 <script>
 {{

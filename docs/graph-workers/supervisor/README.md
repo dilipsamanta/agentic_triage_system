@@ -37,7 +37,7 @@ flowchart LR
 | 1 | Graph worker runtime and `run_jobs` | Started by a claimed job | Every run, resume and verify starts here | [Runtime](interactions.md#1-graph-worker-runtime-and-run_jobs) |
 | 2 | Postgres incident record | Read and write, direct | Snapshot and human input in. The only writer of graph events. | [Incident record](interactions.md#2-postgres-incident-record) |
 | 3 | Redis | Through LangGraph | Counters and state survive any crash | [Checkpoints](interactions.md#3-redis-checkpoints) |
-| 4 | LLM provider, through egress | Outbound | Plan each round, validated against an allowed set | [LLM](interactions.md#4-llm-provider-through-agentgateway-egress) |
+| 4 | LLM provider, through egress | Outbound | Plan round 1 (3 specialists, built), validated, with a fixed plan as the fallback | [LLM](interactions.md#4-llm-provider-through-agentgateway-egress) |
 | 5 | Specialists, through internal | Outbound A2A, in parallel | Gather evidence as typed findings | [Specialists](interactions.md#5-specialists-through-agentgateway-internal) |
 | 6 | Critic, through internal | Outbound A2A | Review findings and propose an action | [Critic](interactions.md#6-critic-through-agentgateway-internal) |
 | 7 | Human gate and Executor | Next nodes in the pod | Pause for approval, then run one step | [Fixed path](interactions.md#7-human-gate-and-executor-inside-the-pod) |
@@ -60,7 +60,7 @@ The supervisor runs inside the graph worker pod, so it scales with the graph wor
 
 ## Open questions
 
-1. **Default plan per alert type,** used when the model is down or its plan is rejected ([interactions.md](interactions.md#4-llm-provider-through-agentgateway-egress)).
+1. **Default plan per alert type.** Decided and built: a fixed 3 per alert type, used when the model is down or its plan is rejected ([interactions.md](interactions.md#4-llm-provider-through-agentgateway-egress)). Still open: whether some alerts should ask more than 3.
 2. **How human input reaches a running round.** The proposal is to read new human events before each plan, so a pause can take up to one round to apply.
 3. **Job kinds.** Built: `resume` and `verify` jobs next to `start`, each unique per incident, kind and the event that caused it.
 4. **Where runbooks live,** since the supervisor looks them up for the critic ([doc 10](../../10-assumptions-and-open-questions.md), question 8).

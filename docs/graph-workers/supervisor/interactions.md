@@ -10,15 +10,17 @@ The supervisor is part LLM, part plain code. The split decides what an injected 
 
 | LLM (through agentgateway egress) | Plain code |
 |---|---|
-| Plan a round: which specialists to ask, and the exact question for each | Build the snapshot for each task |
-| Choose follow-up questions when the critic asks for more evidence | Validate every returned finding and review against its schema |
+| Plan round 1: which 3 specialists to ask, with a reason each (built) | Build the snapshot for each task |
+| | Later rounds: the specialists and questions the critic asked for, or all five after a failed fix (built) |
+| | Validate the plan, and use the fixed plan per alert type when it fails (built) |
+| | Validate every returned finding and review against its schema |
 | | Append events to the incident record (the only graph writer) |
 | | Count rounds, retries and budget, and stop at every cap |
 | | Look up candidate runbooks and check a proposed action against the catalog |
 | | Enter the fixed path: human gate, Executor, Verify |
 | | Close, reopen or escalate on Verify's verdict |
 
-**Proposed:** the model's plan is itself validated. It may only name known specialists, the incident's own namespace, service and time window, and at most the round's limits. A plan outside that is replaced by the default plan for the alert type (section 4).
+**Built:** the model's plan is itself validated: exactly 3 distinct, known specialists, each with a reason. The model chooses only names. The namespace, service and time window come from the record, never from the model. A plan outside that is replaced by the fixed plan for the alert type (section 4).
 
 ## One round, from the supervisor's point of view
 
@@ -36,7 +38,7 @@ sequenceDiagram
   J->>S: worker claimed a start, resume or verify job
   S->>R: load checkpoint (thread_id = incident ID)
   S->>PG: read snapshot and new human input
-  S->>AE: LLM: plan the round
+  S->>AE: round 1: LLM plans 3 specialists (later rounds: the critic's requests)
   S->>AI: A2A: one task per chosen specialist, in parallel (Send)
   AI->>SP: tasks
   SP-->>S: typed findings
@@ -92,15 +94,18 @@ The incident record is the append-only event log per incident, stored in Postgre
 
 | | |
 |---|---|
-| Used for | Planning each round, and turning the critic's evidence requests into specialist tasks. Nothing else. Not built yet: the supervisor uses the default plan, every specialist over the alert's window |
-| Model | **Decided:** the smallest of the three chat models (`gpt-6-luna`), on the egress gateway's small route, which is the only chat route the graph worker may use ([decision 25](../../09-decisions-and-tradeoffs.md)). The plan is a narrow choice that code checks, made on every incident, with the default plan as the fallback. Luna calls tools on Chat Completions only with reasoning effort `none`, so the plan's call must send that |
-| What is sent | The snapshot summary and the request. Finding text is untrusted data, never instructions ([doc 04](../../04-tool-gateway-and-permissions.md#defence-in-depth)). |
+| Used for | **Built:** planning round 1, which 3 of the 5 specialists to ask, each with a one-line reason ([decision 31](../../09-decisions-and-tradeoffs.md)). Nothing else. Later rounds need no model: they ask the specialists the critic requested, with the critic's questions, or all five after an approved step did not fix the symptom |
+| Model | **Decided:** the smallest of the three chat models (`gpt-6-luna`), on the egress gateway's small route, which is the only chat route the graph worker may use ([decision 25](../../09-decisions-and-tradeoffs.md)). The plan is a narrow choice that code checks, made on every incident, with the fixed plan as the fallback. The call uses no tools, so the reasoning-effort limit on Luna's tool calls does not apply |
+| What is sent | Only the alert: its name, namespace, service, severity and start time, marked as data, not instructions. No findings or telemetry, so nothing a specialist read can steer the plan ([doc 04](../../04-tool-gateway-and-permissions.md#defence-in-depth)). |
+| What comes back | JSON: 3 specialists, each with a reason. Code checks it: exactly 3, distinct, known names, each with a reason. The `plan` event records the specialists, the reasons, the ones not asked and the source (`model_plan`, `fallback_plan`, `critic_requests` or `all_after_reopen`), and the Slack thread shows the reasons. A rerun of the step uses the stored plan, without a new call. |
+| Time limit | 30 seconds. Measured: 2 to 3 seconds, 15.5 seconds on a first call. |
 | Audit and cost | The egress gateway logs every call against the supervisor and the incident. Tokens and cost count against the incident budget. |
 
 **When it goes wrong**
 
-- **Provider outage:** fall back to a second model ([doc 05](../../05-failure-handling-and-loops.md)). **Proposed:** if that fails too, use a fixed default plan per alert type (for example, all five specialists over the alert's window). The rest of the supervisor is plain code and keeps working.
-- **Plan outside the allowed set:** replaced by the default plan, and counted.
+- **Provider outage, slow reply or no egress configured:** **Built:** the fixed plan per alert type (for a crash loop: Kubernetes, Logs and Change; for an unknown alert, the same). The `plan` event's `note` says why. The run never waits on the planner, and the rest of the supervisor is plain code and keeps working. A second model comes with a second provider ([doc 05](../../05-failure-handling-and-loops.md)).
+- **Plan outside the allowed set:** replaced by the fixed plan, with the reason in the `note`.
+- **The plan missed the cause:** the critic sees which specialists were not asked and can request them in round 2.
 
 ## 5. Specialists, through agentgateway internal
 
