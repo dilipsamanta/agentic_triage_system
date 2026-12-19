@@ -202,7 +202,7 @@ Workers send their own telemetry over OTLP, directly to the Collector, so it kee
 
 - Jobs claimed, finished, failed and taken over after a lease expired.
 - Graph run time per incident, and time paused at the human gate.
-- LLM calls, tokens and cost per incident and per agent, against the budget.
+- LLM calls, tokens and cost per incident and per agent, against the budget. Built so far: each specialist logs its tokens per call and per investigation, including the tokens read from and written to OpenAI's prompt cache ([decision 32](../09-decisions-and-tradeoffs.md)).
 - Tool calls per agent, and how many were denied.
 - Caps reached, by type (evidence rounds, verify retries, budget, no progress).
 - A trace span per graph node, linked by incident ID, so one incident's run can be followed end to end.
