@@ -60,9 +60,10 @@ The resume after approval starts again at the top, from a `resume` job (section 
 | | |
 |---|---|
 | Direction | Workers read and write `run_jobs`. |
+| Wake-up | Each worker `LISTEN`s on the `run_jobs` channel; Intake and the approval side notify on every new job. A 5 s poll covers a missed notification. |
 | Claim | `SELECT ... FOR UPDATE SKIP LOCKED` on the oldest available `queued` job. One worker per job. |
-| Lease | Set `locked_until` about 2 minutes ahead and extend it while the graph runs. |
-| Finish | Mark `done` when the run ends or pauses at the human gate. Mark `failed` with `last_error` if it fails. |
+| Lease | Set `locked_until` 60 s ahead. A heartbeat thread extends it every 20 s while the graph runs, and stops the run if the lease was lost to another worker. |
+| Finish | Mark `done` when the run ends or pauses (at the human gate, or waiting for its verify job). If it fails, retry with backoff, up to 3 attempts, then mark it `dead` with `last_error`. |
 
 The table design, retries and dead jobs are in [intake-service/interactions.md](../intake-service/interactions.md#5-graph-workers-through-the-postgres-job-table).
 
@@ -70,7 +71,7 @@ The table design, retries and dead jobs are in [intake-service/interactions.md](
 
 - **Worker dies:** the lease expires and another worker claims the job, then resumes from the Redis checkpoint.
 - **Postgres down:** workers cannot claim jobs or record findings. A running graph stops at its next write, and its job is retried when Postgres is back.
-- **Graceful shutdown (Proposed):** on `SIGTERM`, a worker stops claiming new jobs, saves its checkpoint and releases its job (`status = queued`), so another worker continues at once instead of waiting for the lease.
+- **Graceful shutdown:** on `SIGTERM`, a worker stops claiming new jobs, stops the run at its next checkpoint and releases its job (`status = queued`), so another worker continues at once instead of waiting for the lease.
 
 ## 2. Postgres incident record
 

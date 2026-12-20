@@ -164,7 +164,7 @@ The `run_jobs` table is work bookkeeping, not part of the incident record. Worke
 **When it goes wrong**
 
 - **Worker dies mid-run.** Its lease expires and another worker claims the job. The graph resumes from the last Redis checkpoint for that `thread_id`, so no work is repeated.
-- **Run keeps failing.** Each failure sets `available_at` later (backoff). After the attempt limit (assumed 3), the job is marked `dead` and the on-call is paged with the record attached.
+- **Run keeps failing.** Each failure sets `available_at` later (backoff). After the attempt limit (3, `WORKER_MAX_ATTEMPTS`), the job is marked `dead` and the on-call is paged with the record attached.
 - **Redis down.** Workers cannot load or save checkpoints, so jobs wait as `queued` in Postgres. Nothing is lost. If Redis stays down, the on-call is paged ([doc 05](../05-failure-handling-and-loops.md)).
 - **Job sits queued too long.** A "queued for more than N minutes" alert shows that no worker is taking jobs.
 
